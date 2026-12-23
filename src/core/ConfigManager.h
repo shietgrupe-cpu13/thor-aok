@@ -1045,7 +1045,7 @@ private:
         std::string key;
         for (char c : name) {
             if (c >= 'A' && c <= 'Z') key.push_back(static_cast<char>(c - 'A' + 'a'));
-            else if (c >= 'a' && c <= 'z') key.push_back(c);
+            else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) key.push_back(c);
         }
         return key;
     }

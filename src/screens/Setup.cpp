@@ -63,6 +63,7 @@ struct Setup {
     PlayerRow you;
     PlayerRow computers[kMaxComputers];
     DropDown difficulty, others, map, size, resources, population, reveal, age, victory;
+    std::vector<std::string> map_scripts;
     // The Time and the Score a time limit or score victory plays to, on one
     // row under Victory, each shown for its own.
     DropDown time, score;
@@ -207,7 +208,14 @@ void ResetSettings(Setup& s) {
     // In a network game the rows say who plays: the second row is the game.
     setting(s.game_type, 1, {Get(9653), Get(9753), Get(9751)}, s.kind);
     std::vector<std::string> maps;
-    for (int id = kMapNames; id <= kMapNames + kScriptCount; ++id) maps.push_back(Get(id));
+    s.map_scripts.clear();
+    for (int i = 0; i < kScriptCount; ++i) {
+        if (Core::ConfigManager::Get().RmsScriptId(kScripts[i]) == 0) continue;
+        s.map_scripts.emplace_back(kScripts[i]);
+        const std::string label = i < 15 ? Get(kMapNames + i) : std::string{};
+        maps.push_back(label.empty() ? kScripts[i] : label);
+    }
+    maps.push_back(Get(10890));
     setting(s.map, 2, maps, 0);
     std::vector<std::string> sizes;
     for (int id = 10611; id <= 10616; ++id) sizes.push_back(Get(id));
@@ -251,7 +259,8 @@ Core::GameSetup Settings(const Setup& s) {
     Core::GameSetup game = Core::DefaultSetup();
     const int map = s.map.selected;
     // Random is drawn at the start; until then no script is named.
-    game.map_script = map < kScriptCount ? kScripts[map] : std::string{};
+    game.map_script = map >= 0 && map < static_cast<int>(s.map_scripts.size())
+                          ? s.map_scripts[map] : std::string{};
     game.map_size = Core::kMapSizes[std::clamp(s.size.selected, 0, 5)].tiles;
     game.resources = s.kind == 2 ? Core::StartingResources::DeathMatch
                    : s.resources.selected == 1 ? Core::StartingResources::Medium
@@ -281,7 +290,10 @@ Core::GameSetup Settings(const Setup& s) {
 // The random map, drawn when the game starts.
 void DrawMap(Core::GameSetup& game, uint32_t seed) {
     if (!game.map_script.empty()) return;
-    game.map_script = kScripts[(seed * 2654435761u >> 8) % kScriptCount];
+    std::vector<const char*> available;
+    for (const char* name : kScripts)
+        if (Core::ConfigManager::Get().RmsScriptId(name) != 0) available.push_back(name);
+    game.map_script = available.empty() ? kScripts[0] : available[(seed * 2654435761u >> 8) % available.size()];
 }
 
 // The game the single-player screen describes.
@@ -293,7 +305,10 @@ Core::GameSetup BuildGame(const Setup& s) {
         roll = roll * 1664525u + 1013904223u;
         return static_cast<int>((roll >> 8) % static_cast<uint32_t>(n));
     };
-    if (game.map_script.empty()) game.map_script = kScripts[pick(kScriptCount)];
+    if (game.map_script.empty()) {
+        if (s.map_scripts.empty()) game.map_script = kScripts[0];
+        else game.map_script = s.map_scripts[pick(static_cast<int>(s.map_scripts.size()))];
+    }
     auto civ_of = [&](const DropDown& d) { return d.selected == 0 ? 1 + pick(std::max(1, Core::PlayableCivCount())) : d.selected; };
     auto team_of = [&](const DropDown& d) { return static_cast<Core::TeamId>(d.selected); };
     for (int seat = 1; seat < Core::kMaxPlayers; ++seat) game.players[seat] = Core::PlayerSetup{};
@@ -377,7 +392,8 @@ std::vector<std::string> SummaryLines(const Setup& s) {
     for (int i = 0; i < kScriptCount; ++i) {
         if (game.map_script == kScripts[i]) map = i;
     }
-    lines.push_back(Format(9654, Get(kMapNames + map)));
+    lines.push_back(Format(9654, map < 15 ? Get(kMapNames + map)
+                                          : map < kScriptCount ? std::string(kScripts[map]) : Get(10890)));
     static constexpr int kVictoryNames[] = {4332, 4321, 4329, 4330, 4331};
     const std::string victory = Get(kVictoryNames[std::min<size_t>(static_cast<size_t>(game.victory), 4)]);
     // "Victory: Score (8000)", "Victory: Time Limit (1100)": the score, or
@@ -874,8 +890,8 @@ void OpenLobby(Net::Session& session) {
     if (Hosting()) {
         const Core::GameSetup& game = session.setup;
         s.game_type.selected = s.kind;
-        for (int i = 0; i < kScriptCount; ++i) {
-            if (game.map_script == kScripts[i]) s.map.selected = i;
+        for (int i = 0; i < static_cast<int>(s.map_scripts.size()); ++i) {
+            if (game.map_script == s.map_scripts[i]) s.map.selected = i;
         }
         Publish(s);
     }

@@ -58,7 +58,15 @@ inline constexpr MapSize kMapSizes[] = {
 inline constexpr const char* kMapScripts[] = {
     "Arabia", "Archipelago", "Baltic", "Black Forest", "Coastal", "Continental",
     "Crater Lake", "Fortress", "Gold Rush", "Highland", "Islands", "Mediterranean",
-    "Migration", "Rivers", "Team Islands"};
+    "Migration", "Rivers", "Team Islands",
+    "Scandinavia", "Mongolia", "Salt Marsh", "Yucatan", "Arena", "Oasis", "Ghost Lake", "Nomad",
+    "Acropolis", "Budapest", "Cenotes", "City of Lakes", "Golden Pit", "Hideout",
+    "Hill Fort", "Lombardia", "Steppe", "Valley", "MegaRandom", "Hamburger",
+    "Green Arabia", "Green Arabia [Newbie]", "Green Arabia [Plain]", "es_canals_v2",
+    "es_capricious_v2", "es_dingos_v2", "es_graveyards_v2", "es_metropolis_v2",
+    "es_moats_v2", "es_paradiseisland_v2", "es_pilgrims_v2", "es_prairie_v2",
+    "es_seasons_v2", "es_sherwood_forest_v2", "es_sherwood_heroes_v2",
+    "es_shipwreck_v2", "es_team_glaciers_v2", "es_the_unknown_v2"};
 constexpr int kMapScriptCount = static_cast<int>(sizeof(kMapScripts) / sizeof(kMapScripts[0]));
 
 // A year of game time, as the Wonder and relic countdowns and a time limit

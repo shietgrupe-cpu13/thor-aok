@@ -4,6 +4,8 @@
 #include <cctype>
 #include <charconv>
 #include <iostream>
+#include <filesystem>
+#include <fstream>
 
 #include "ai/Census.h"
 #include "ai/Executor.h"
@@ -157,6 +159,32 @@ void Think(entt::registry& registry, Physics::Grid& grid, Brains& table, Brain& 
 
 } // namespace
 
+// Player-supplied scenario AI scripts live beside the converted archives.
+// Resolve only a filename within that directory, never a path from a scenario.
+bool ReadLooseAi(const std::string& name, std::string& text) {
+    std::string normal = name;
+    std::replace(normal.begin(), normal.end(), '\\', '/');
+    const std::string stem = Lower(std::filesystem::path(normal).stem().string());
+    if (stem.empty() || stem == "." || stem == "..") return false;
+    const std::filesystem::path root = "../assets/original/AI";
+    std::error_code error;
+    if (!std::filesystem::is_directory(root, error)) return false;
+    std::vector<std::filesystem::path> matches;
+    for (std::filesystem::directory_iterator it(root, error), end; !error && it != end; it.increment(error)) {
+        if (!it->is_regular_file(error)) continue;
+        const auto& path = it->path();
+        const std::string ext = Lower(path.extension().string());
+        if ((ext == ".per" || ext == ".ai") && Lower(path.stem().string()) == stem)
+            matches.push_back(path);
+    }
+    if (matches.empty()) return false;
+    std::sort(matches.begin(), matches.end());
+    std::ifstream input(matches.front(), std::ios::binary);
+    if (!input) return false;
+    text.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    return !text.empty();
+}
+
 uint32_t FileId(const std::string& name) {
     const std::string want = Lower(name);
     for (uint32_t i = 0; i < sizeof(kFiles) / sizeof(kFiles[0]); ++i) {
@@ -219,7 +247,7 @@ Script::Program Load(const Core::GameSetup& setup, Core::PlayerId seat, Core::Ra
     ScalePopulation(setup, env);
     env.read = [&](const std::string& name, std::string& text) {
         const uint32_t id = FileId(name);
-        return id != 0 && read(id, text);
+        return (id != 0 && read(id, text)) || ReadLooseAi(name, text);
     };
     env.percent = [&]() { return static_cast<int>(rng.NextInt(100)); };
     return Script::Compile("randomgame", env);
@@ -244,7 +272,8 @@ void UseScenario(entt::registry& registry, const Core::GameSetup& setup) {
                 return true;
             }
             const uint32_t id = FileId(name);
-            return id != 0 && HAL::GraphicCache::Get().ReadGameDataText(id, text);
+            return (id != 0 && HAL::GraphicCache::Get().ReadGameDataText(id, text)) ||
+                   ReadLooseAi(name, text);
         };
         env.percent = [&]() { return static_cast<int>(brain.rng.NextInt(100)); };
         brain.program = Script::Compile(kScenarioScript, env);

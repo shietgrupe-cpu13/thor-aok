@@ -166,7 +166,8 @@ struct Compiler {
                 const bool fits =
                     type == Param::Unit
                         ? (kind == ThingKind::Unit || kind == ThingKind::UniqueUnit ||
-                           kind == ThingKind::EliteUniqueUnit || kind == ThingKind::UniqueUnitLine)
+                           kind == ThingKind::EliteUniqueUnit || kind == ThingKind::UniqueUnitLine ||
+                           (!in_action && kind == ThingKind::Building))
                     : type == Param::Building
                         ? kind == ThingKind::Building
                         : (kind == ThingKind::Research || kind == ThingKind::Age ||

@@ -253,7 +253,7 @@ bool Compare(int lhs, RelOp op, int rhs);
 
 // The <map-type> words, in order; the symbol each defines is the word
 // upper-cased with "-MAP" after it (ARABIA-MAP).
-constexpr int kMapTypes = 16;
+constexpr int kMapTypes = 36;
 std::string_view MapTypeName(int index);
 
 // The <civ> symbols each player's own conditional loading sees: BRITON-CIV ...
