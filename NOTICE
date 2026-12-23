@@ -13,3 +13,11 @@ and LICENSES/.
 No game data is included. Age of Empires is a trademark of Microsoft
 Corporation. This project is not affiliated with, endorsed by or sponsored by
 Microsoft, Ensemble Studios, Forgotten Empires or Valve.
+
+OpenAokHD integration
+=====================
+
+Selected compatibility changes are adapted from OpenAokHD by Dreammaker12313
+(https://github.com/Dreamaker12313/OpenAok-HD), distributed under the MIT
+License with copyright attributed to Zaydme8 and the OpenAoK contributors.
+The existing third-party notices and licenses continue to apply.

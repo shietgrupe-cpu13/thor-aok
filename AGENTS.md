@@ -58,3 +58,11 @@ Fetch upstream main and merge it into a review branch. Resolve conflicts with
 attribution and local changes in mind. Review the sync PR and its Android build
 before merging. The scheduled sync workflow proposes updates and stops on
 conflicts. See docs/mobile-baseline.md for commands.
+
+## HD integration
+
+Work on \`integration/openaok-hd\` until the owner approves a stable merge.
+Read \`docs/openaok-hd-integration.md\` before changing engine or conversion code.
+Keep a record of actual host and device checks. Monitor the exact pushed commit
+in the Android workflow and investigate failures before delivering artifacts.
+Do not claim full HD compatibility from a build or a selectable civilization.

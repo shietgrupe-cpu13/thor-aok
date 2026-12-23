@@ -2,7 +2,7 @@ name: Android ARM64
 
 on:
   push:
-    branches: [main, mobile/next-build]
+    branches: [main, mobile/next-build, integration/openaok-hd]
   pull_request:
   workflow_dispatch:
 
@@ -27,6 +27,7 @@ jobs:
         run: |
           python -m pip install numpy pillow
           python tools/tests/test_mobile_converter.py
+          python tools/tests/test_hd_expansions.py
       - name: Check launcher and shortcut policies
         run: |
           set -euo pipefail
