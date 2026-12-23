@@ -123,6 +123,10 @@ android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/legal
 tasks.named('preBuild').configure { dependsOn(legalAssets) }
 
 android.testOptions.unitTests.includeAndroidResources = true
+android.testOptions.unitTests.all {
+    // Robolectric resolves its Android runtime separately from Gradle.
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+}
 dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.16.1"
