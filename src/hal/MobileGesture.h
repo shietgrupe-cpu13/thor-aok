@@ -14,7 +14,7 @@ class Gesture {
     struct Point { int64_t id = -1; float x = 0, y = 0, ox = 0, oy = 0; };
     Point a, b;
     Mode mode = Mode::Idle;
-    float sx = 0, sy = 0, lx = 0, ly = 0, distance = 0;
+    float sx = 0, sy = 0, lx = 0, ly = 0, distance = 0, path = 0;
     float tap_x = 0, tap_y = 0;
     uint32_t tap_time = 0, first_time = 0;
     bool tapped = false, multi_tap = false, moving = false;
@@ -25,7 +25,7 @@ public:
                 bool wall = false) {
         if (mode == Mode::Idle) {
             a = At(id, x, y); b = {};
-            sx = lx = x; sy = ly = y; first_time = now;
+            sx = lx = x; sy = ly = y; first_time = now; path = 0;
             mode = wall ? Mode::Box : aim ? Mode::Aim : Mode::Pending;
             if (wall) return {Action::BoxStart, x, y, x, y};
             return aim ? Result{Action::Aim, x, y} : Result{};
@@ -43,7 +43,8 @@ public:
         distance = std::hypot(a.x - b.x, a.y - b.y); tapped = false;
         return {cancel ? Action::Cancel : Action::None};
     }
-    Result Move(int64_t id, float x, float y, float slop, bool classic = false) {
+    Result Move(int64_t id, float x, float y, float slop, bool classic = false,
+                uint32_t now = 0, float velocity = 900) {
         Point* p = id == a.id ? &a : id == b.id ? &b : nullptr;
         if (!p) return {};
         p->x = x; p->y = y;
@@ -62,11 +63,18 @@ public:
         if (id != a.id) return {};
         if (mode == Mode::Aim) return {Action::Aim, x, y};
         if ((mode == Mode::Pending || mode == Mode::Held) && std::hypot(x-sx, y-sy) > slop) {
-            bool box = mode == Mode::Held || classic;
+            float distance_from_start = std::hypot(x-sx, y-sy);
+            path += std::hypot(x-lx, y-ly);
+            float speed = distance_from_start * 1000.f / static_cast<float>(now-first_time ? now-first_time : 1);
+            bool straight = distance_from_start >= path * .8f;
+            bool box = mode == Mode::Held || classic || speed < velocity || !straight;
             mode = box ? Mode::Box : Mode::Pan; tapped = false;
             lx = x; ly = y;
             return box ? Result{Action::BoxStart, x, y, sx, sy}
                        : Result{Action::Pan, x, y, x-sx, y-sy};
+        }
+        if (mode == Mode::Pending || mode == Mode::Held) {
+            path += std::hypot(x-lx, y-ly); lx=x; ly=y;
         }
         if (mode == Mode::Box) return {Action::BoxMove, x, y};
         if (mode == Mode::Pan) {

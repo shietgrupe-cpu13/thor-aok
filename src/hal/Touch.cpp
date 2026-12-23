@@ -77,7 +77,9 @@ SDL_FingerID world_fingers[kMaxFingers];
 int world_count = 0;
 bool world_suppressed = false;
 std::atomic<bool> classic{false}, two_tap{true};
-std::atomic<int> hold_ms{300}, slop_percent{100};
+std::atomic<int> hold_ms{300}, slop_percent{100}, velocity_percent{100},
+    pan_percent{100}, zoom_percent{100};
+std::atomic<bool> verbose{false};
 
 void WorldSignal(Uint32 marker) {
     SDL_Event e{};
@@ -102,6 +104,11 @@ void WorldButton(bool down, float x, float y, Uint32 marker, int clicks = 1) {
 }
 
 void WorldResult(const Result& r) {
+#ifdef __ANDROID__
+    if (verbose.load() && r.action != Action::None)
+        __android_log_print(ANDROID_LOG_DEBUG, "OpenAoKTouch", "gesture=%d x=%.0f y=%.0f",
+                            static_cast<int>(r.action), r.x, r.y);
+#endif
     switch (r.action) {
     case Action::Tap: case Action::DoubleTap:
         WorldButton(true, r.x, r.y, kWorldTap, r.action == Action::DoubleTap ? 2 : 1);
@@ -116,9 +123,10 @@ void WorldResult(const Result& r) {
     case Action::BoxEnd: WorldButton(false, r.x, r.y, kWorldBox); break;
     case Action::Pan: case Action::Pinch: {
         float scale = FrameScale();
-        g.pan_dx += r.dx / scale; g.pan_dy += r.dy / scale;
+        float sensitivity = pan_percent.load() / 100.f;
+        g.pan_dx += r.dx * sensitivity / scale; g.pan_dy += r.dy * sensitivity / scale;
         if (r.action == Action::Pinch) {
-            g.zoom *= std::clamp(r.factor, .5f, 2.f);
+            g.zoom *= std::pow(std::clamp(r.factor, .5f, 2.f), zoom_percent.load()/100.f);
             g.pan_x = r.x; g.pan_y = r.y;
         }
         break;
@@ -373,6 +381,8 @@ void Enable() {
 
 bool Enabled() { return g.enabled; }
 
+bool Verbose() { return verbose.load(); }
+
 void SetWorld(bool active) {
 #ifdef __ANDROID__
     if (!active && world_enabled) {
@@ -465,7 +475,7 @@ bool Handle(const SDL_Event& event) {
             }
         } else if (event.type == SDL_FINGERMOTION) {
             if (!world_suppressed)
-                WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f), classic.load()));
+                WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f), classic.load(), SDL_GetTicks(), h * .8f * velocity_percent.load()/100.f));
         } else {
             if (!world_suppressed)
                 WorldResult(gesture.Up(id, x, y, SDL_GetTicks(), std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f)));
@@ -505,10 +515,15 @@ extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeMouse
 
 #ifdef __ANDROID__
 extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeTouchSettings(
-    JNIEnv*, jclass, jboolean is_classic, jint hold, jint slop, jboolean enable_two) {
+    JNIEnv*, jclass, jboolean is_classic, jint hold, jint slop, jboolean enable_two,
+    jint pan, jint zoom, jint velocity, jboolean debug) {
     HAL::Touch::classic.store(is_classic == JNI_TRUE);
     HAL::Touch::hold_ms.store(std::clamp(static_cast<int>(hold), 200, 700));
     HAL::Touch::slop_percent.store(std::clamp(static_cast<int>(slop), 50, 200));
     HAL::Touch::two_tap.store(enable_two == JNI_TRUE);
+    HAL::Touch::pan_percent.store(std::clamp(static_cast<int>(pan), 50, 200));
+    HAL::Touch::zoom_percent.store(std::clamp(static_cast<int>(zoom), 50, 200));
+    HAL::Touch::velocity_percent.store(std::clamp(static_cast<int>(velocity), 50, 200));
+    HAL::Touch::verbose.store(debug == JNI_TRUE);
 }
 #endif

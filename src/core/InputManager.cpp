@@ -3,6 +3,9 @@
 #include "hal/Pad.h"
 #include "hal/Touch.h"
 #include "hal/TouchOrder.h"
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 #include "hal/Window.h"
 #include "audio/Voices.h"
 #include "rendering/HudLayout.h"
@@ -1637,7 +1640,7 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
             // off), a left click both selects and orders: it gives the order
             // a right click would wherever there is one.
             const bool world_tap = event.button.which == HAL::Touch::kWorldTap;
-            bool own_target = false;
+            bool own_target = false, touch_order = false;
             if (world_tap) {
                 current_mouse_x = mx; current_mouse_y = my; mouse_in_window = true;
                 UpdateIntent(sim, renderer);
@@ -1664,11 +1667,28 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                     registry.all_of<ECS::Components::Selectable>(target) && pending_order == PendingOrder::None &&
                     !work_target;
                 if (work_target && pending_order == PendingOrder::None) intent = Intent::Work;
+                // Touch must use the same contextual right-click resolver as a mouse.
+                // PickAt may return scenery or an enemy with no cursor intent yet.
+                // Selecting that sprite would bypass resource and attack resolution.
+                auto selected = registry.view<ECS::Components::Selectable, ECS::Components::Owner>();
+                for (auto e : selected) {
+                    if (selected.get<ECS::Components::Selectable>(e).is_selected &&
+                        selected.get<ECS::Components::Owner>(e).player_id == Core::LocalPlayer()) {
+                        touch_order = !own_target; break;
+                    }
+                }
+#ifdef __ANDROID__
+                if (HAL::Touch::Verbose())
+                    __android_log_print(ANDROID_LOG_DEBUG, "OpenAoKTouch",
+                        "target=%u resource=%d worker=%d contextual=%d intent=%d",
+                        static_cast<unsigned>(target), resource, worker, touch_order, static_cast<int>(intent));
+#endif
                 // A second tap on terrain or an enemy must not issue another order.
                 if (event.button.clicks >= 2 && !own_target) return;
             }
             if ((world_tap || !Core::Profile::Current().two_button_mouse) && !own_target &&
-                (!world_tap || event.button.clicks < 2) && LeftClickOrders(sim, renderer, mx, my)) {
+                (!world_tap || event.button.clicks < 2) &&
+                (world_tap ? touch_order : LeftClickOrders(sim, renderer, mx, my))) {
                 SDL_Event as_right = event;
                 as_right.button.button = SDL_BUTTON_RIGHT;
                 ProcessEvent(as_right, sim, renderer);

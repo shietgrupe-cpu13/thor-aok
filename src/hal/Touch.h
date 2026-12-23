@@ -3,6 +3,7 @@
 #include <SDL2/SDL.h>
 
 namespace HAL::Touch {
+bool Verbose();
 
 // Synthetic world taps use the existing mouse command path.
 inline constexpr Uint32 kWorldTap = 0xfffffffeu;
