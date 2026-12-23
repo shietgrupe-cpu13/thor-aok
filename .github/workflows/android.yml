@@ -79,6 +79,9 @@ jobs:
             ${{ runner.os }}-android-arm64-ndk28-
       - name: Fetch and verify native dependencies
         run: bash android/fetch_deps.sh
+      - name: Check Android launcher and rail interactions
+        working-directory: android
+        run: ./gradlew testReleaseUnitTest --no-daemon --max-workers=4
       - name: Build release APK with debug signing
         working-directory: android
         run: |

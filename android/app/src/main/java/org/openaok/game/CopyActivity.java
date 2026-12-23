@@ -106,11 +106,7 @@ public class CopyActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(layout);
-        scroll.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
-                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
-        });
+        Immersive.padInsets(scroll, true);
         status = new TextView(this);
         status.setTextColor(Color.rgb(230, 200, 120));
         status.setTextSize(18);

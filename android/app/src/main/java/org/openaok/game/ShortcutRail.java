@@ -35,7 +35,7 @@ final class ShortcutRail extends FrameLayout {
         size = Math.max(75, Math.min(150, position.getInt("size", i.getIntExtra("size", 100))));
         fx = position.getFloat("x", 0); fy = position.getFloat("y", .25f);
         collapsed = position.getBoolean("collapsed", false);
-        setFocusable(false); rebuild();
+        setFocusable(false); Immersive.padInsets(this, false); rebuild();
     }
     private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private int scaled(float n) { return dp(n * size / 100f); }
@@ -105,8 +105,9 @@ final class ShortcutRail extends FrameLayout {
         panel.post(() -> move(fx * Math.max(0, getWidth()-panel.getWidth()), fy * Math.max(0, getHeight()-panel.getHeight())));
     }
     private void move(float x, float y) {
-        panel.setX(Math.max(0, Math.min(x, Math.max(0, getWidth()-panel.getWidth()))));
-        panel.setY(Math.max(0, Math.min(y, Math.max(0, getHeight()-panel.getHeight()))));
+        int left=getPaddingLeft(), top=getPaddingTop();
+        panel.setX(Math.max(left, Math.min(x, Math.max(left, getWidth()-getPaddingRight()-panel.getWidth()))));
+        panel.setY(Math.max(top, Math.min(y, Math.max(top, getHeight()-getPaddingBottom()-panel.getHeight()))));
     }
     private void savePosition() {
         fx = panel.getX()/Math.max(1, getWidth()-panel.getWidth());

@@ -1,0 +1,61 @@
+package org.openaok.game;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.TextView;
+import java.io.File;
+import java.io.FileWriter;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class LauncherInteractionTest {
+    private View find(View root, String text) {
+        if (root instanceof TextView && ((TextView)root).getText().toString().equals(text)) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)root;
+            for (int n=0; n<group.getChildCount(); ++n) {
+                View found = find(group.getChildAt(n),text); if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    @Test public void playRequiresDataAndButtonsOpenTheirDestinations() throws Exception {
+        File base = RuntimeEnvironment.getApplication().getFilesDir();
+        File game = new File(base,"game"); CopyActivity.removeTree(game);
+        CopyActivity first = Robolectric.buildActivity(CopyActivity.class).setup().get();
+        View root = first.getWindow().getDecorView();
+        assertEquals(View.GONE, find(root,"Play").getVisibility());
+        View settings = find(root,"Touch and shortcut settings"); assertNotNull(settings);
+        settings.performClick();
+        assertNotNull(org.robolectric.Shadows.shadowOf(first).getNextStartedActivity());
+        assertNotNull(find(root,"Convert Age of Empires II HD folder"));
+        File rules = new File(game,"assets/extracted_data/rules.json");
+        assertTrue(rules.getParentFile().mkdirs());
+        try (FileWriter w = new FileWriter(rules)) { w.write("{}"); }
+        try (FileWriter w = new FileWriter(new File(game,".installed"))) { w.write("" + BuildConfig.DATA_VERSION); }
+        CopyActivity second = Robolectric.buildActivity(CopyActivity.class).setup().get();
+        View play = find(second.getWindow().getDecorView(),"Play");
+        assertEquals(View.VISIBLE,play.getVisibility()); play.performClick();
+        Intent intent = org.robolectric.Shadows.shadowOf(second).getNextStartedActivity();
+        assertEquals(GameActivity.class.getName(),intent.getComponent().getClassName());
+        CopyActivity.removeTree(game);
+    }
+    @Test public void railCanCollapseAndExpand() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ShortcutRail rail = new ShortcutRail(activity, new Intent());
+        View toggle = find(rail,"−"); assertNotNull(toggle); toggle.performClick();
+        assertNotNull(find(rail,"+")); find(rail,"+").performClick();
+        assertNotNull(find(rail,"Cancel / deselect"));
+        find(rail,"Cancel / deselect").performClick();
+    }
+}

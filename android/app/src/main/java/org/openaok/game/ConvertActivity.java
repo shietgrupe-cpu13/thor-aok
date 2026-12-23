@@ -29,7 +29,8 @@ public class ConvertActivity extends Activity {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(20 * getResources().getDisplayMetrics().density);
         box.setPadding(pad,pad,pad,pad);
-        ScrollView scroll = new ScrollView(this); scroll.addView(box); setContentView(scroll);
+        ScrollView scroll = new ScrollView(this); Immersive.padInsets(scroll, true);
+        scroll.addView(box); setContentView(scroll);
         stage = new TextView(this); stage.setTextSize(20); box.addView(stage);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100); box.addView(bar);

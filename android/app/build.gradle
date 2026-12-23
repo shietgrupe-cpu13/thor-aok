@@ -100,3 +100,9 @@ def converterScripts = tasks.register("converterScripts", Sync) {
 }
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/converterAssets"))
 tasks.named("preBuild").configure { dependsOn(converterScripts) }
+
+android.testOptions.unitTests.includeAndroidResources = true
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.16.1"
+}

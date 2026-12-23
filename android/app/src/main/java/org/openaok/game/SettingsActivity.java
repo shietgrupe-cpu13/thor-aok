@@ -13,11 +13,7 @@ public class SettingsActivity extends Activity {
     @Override protected void onCreate(Bundle b) { super.onCreate(b); Immersive.safeWindow(this); p = ControlSettings.prefs(this); render(); }
     private void render() {
         ScrollView scroll = new ScrollView(this);
-        scroll.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
-                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
-        });
+        Immersive.padInsets(scroll, true);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(20), dp(12), dp(20), dp(20));

@@ -38,6 +38,7 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Immersive.safeWindow(this);
+        if (mLayout != null) Immersive.padInsets(mLayout, false);
         try {
             nativeTouchSettings(getIntent().getBooleanExtra("classic", false),
                     getIntent().getIntExtra("hold", 300), getIntent().getIntExtra("slop", 100),
