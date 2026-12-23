@@ -30,6 +30,7 @@ android {
         versionCode((int) (System.currentTimeMillis() / 60000L))
         versionName(System.getenv('OPENAOK_VERSION') ?: 'dev')
         buildConfigField 'int', 'DATA_VERSION', dataVersion
+        buildConfigField 'String', 'GIT_SHA', '"' + (System.getenv('GITHUB_SHA') ?: 'local') + '"'
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=c++_static'

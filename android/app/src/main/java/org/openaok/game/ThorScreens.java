@@ -84,8 +84,16 @@ final class ThorScreens implements DisplayManager.DisplayListener {
         }
     }
 
+    void refresh() { attach(); }
+
     private void attach() {
-        Display target = findSecondary(activity, displays);
+        attachPresentation();
+        if (activity instanceof GameActivity) ((GameActivity) activity).updateDisplayMode();
+    }
+
+    private void attachPresentation() {
+        Display target = activity instanceof GameActivity && !((GameActivity) activity).useSecondary()
+                ? null : findSecondary(activity, displays);
         if (presentation != null && (target == null || presentation.getDisplay().getDisplayId() != target.getDisplayId())) {
             deck.stop();
             presentation.dismiss();
@@ -130,5 +138,6 @@ final class ThorScreens implements DisplayManager.DisplayListener {
 
     @Override
     public void onDisplayChanged(int displayId) {
+        attach();
     }
 }
