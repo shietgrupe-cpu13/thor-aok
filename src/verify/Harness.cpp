@@ -43,6 +43,7 @@ int Run(int ticks) {
     if (runs("building")) ok &= CheckConstruction();
     if (runs("production")) ok &= CheckProduction();
     if (runs("techs")) ok &= CheckTechs();
+    if (runs("hdcivs")) ok &= CheckHdCivs();
     if (runs("combat")) ok &= CheckCombat();
     if (runs("vision")) ok &= CheckVision();
     if (runs("garrison")) ok &= CheckGarrison();
