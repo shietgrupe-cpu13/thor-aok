@@ -21,14 +21,14 @@ original in-game interface remain the foundation.
 | DAT | Select x1/TC or x2/Cysion from the supplied HD folder | Host dumper read 19 and 32 records respectively, including Gaia. Android conversion requires device verification. |
 | Civilizations | Lobby and tech tree use loaded civ count, localized names and AI symbols | 31 playable entries in the tested DAT. Individual bonuses and every unit remain unverified in gameplay. |
 | Technologies | Port HD unique-unit availability handling | Uses DAT effects and selected HD availability fixes. Requires per-civ gameplay checks. |
-| Resources | Port farm reseeding and worker return-to-resource behavior | Deterministic regression and device gathering checks required. |
-| Maps | Merge expansion scripts and definitions, expose available named maps | Script index tested on supplied HD files. Individual maps and all script directives require runtime checks. |
+| Resources | Port farm reseeding and worker return-to-resource behavior | Host gathering regression passed. Device gathering checks remain required. |
+| Maps | Merge expansion scripts and definitions, expose available named maps | Host map-script checks passed on supplied HD files. Individual maps and all script directives require runtime checks. |
 | AI | Add expansion vocabulary, load expansion and scenario AI files | Parser and AI behavior are incomplete for some UserPatch directives. Full matches remain unverified. |
-| Campaigns | Convert validated HD CPX2 tables and scenario headers, import classic containers | All seven supplied CPX2 containers converted on host. Scenario parsing, triggers and progression require runtime verification. |
+| Campaigns | Convert validated HD CPX2 tables and scenario headers, import classic containers | All seven supplied CPX2 containers converted on host. Host parsed 59 scenarios in 11 campaigns. Trigger execution and progression still require gameplay verification. |
 | Artwork | Overlay numbered expansion SLP/WAV members in converted archives | Requires visual and audio checks. No commercial assets are bundled. |
 | Localization | Continue using supplied English strings | Other languages and fallback coverage remain unverified. |
 | Rendering and pathfinding | Keep existing Android renderer and pathfinding | HD water effects, redesigned HUD and desktop UI are intentionally excluded. Further simulation fixes need targeted verification. |
-| Saves | Retain existing save and imported-data locations | Cross-version save compatibility and expanded scenarios require testing. |
+| Saves | Retain existing save and imported-data locations | Version 12 worker layouts are migrated on read. Host save round-trip passed. Cross-version device saves and expanded scenarios require testing. |
 
 The reference contains some AI actions and facts implemented as no-ops. Their
 presence in the parser does not establish support. Expansion-specific victory
@@ -46,3 +46,22 @@ exact commit, data edition, results and device before declaring a release.
 The Android workflow builds the integration branch with the existing signing
 secrets and compiler cache. Test artifacts are for installation over the
 existing application. Keep production releases and stable branches unchanged.
+
+## Test evidence
+
+The supplied HD data was converted on the host using the Android conversion
+pipeline and native helpers. Manifest sizes and CRCs passed for 127 files.
+The host verified 31 playable civ initializations, gathering, map scripts,
+campaign parsing, and a save round-trip. Construction, drop-off, production,
+technology and combat checks also passed with the HD data.
+
+The classic baseline reproduced the deterministic reference hash
+`e3ee8d61ecf85d23` at tick 3000 using a host build without LTO. The full
+host suite did not complete within the available test time. An Android
+installation over the existing package retained app data and reached an
+initialized classic game world. HD gameplay, campaign progression, AI matches,
+touch interaction and visual quality still need physical device testing.
+
+The HD scenario reader detects the additional building-disable slots found in
+the supplied campaigns. This is a parsing check, not proof that every trigger
+or scenario mechanic executes correctly.

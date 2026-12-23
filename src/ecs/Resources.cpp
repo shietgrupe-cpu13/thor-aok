@@ -7,7 +7,6 @@
 #include "ecs/Fog.h"
 #include "ecs/Mortality.h"
 #include "ecs/Players.h"
-#include "core/ConfigManager.h"
 #include "ecs/components/Building.h"
 #include "ecs/components/Identity.h"
 #include "ecs/components/Mortal.h"

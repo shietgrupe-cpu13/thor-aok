@@ -393,7 +393,23 @@ bool ReadPlayerData(Bytes& in, File& file) {
             table(unit_count, pv < 130 ? 30 : 60, 1, &Kept::Slot::units, &Player::disabled_units);
             uint32_t building_count[kFileSlots] = {};
             for (uint32_t& n : building_count) n = in.U32();
-            table(building_count, pv < 130 ? 20 : 60, 2, &Kept::Slot::buildings,
+            // Some HD scenarios reserve 30 building slots per player instead of
+            // 20. Identify the layout by its following section separator.
+            int building_slots = pv < 130 ? 20 : 60;
+            if (pv > 123 && pv < 130) {
+                const size_t after_tables = 12 + kFileSlots * 4;
+                for (int slots : {20, 30}) {
+                    const size_t sep = in.at + static_cast<size_t>(slots) * kFileSlots * 4 + after_tables;
+                    if (sep + 4 <= in.size) {
+                        Bytes probe{in.data, in.size, sep};
+                        if (probe.U32() == kSeparator) {
+                            building_slots = slots;
+                            break;
+                        }
+                    }
+                }
+            }
+            table(building_count, building_slots, 2, &Kept::Slot::buildings,
                   &Player::disabled_buildings);
         }
     }

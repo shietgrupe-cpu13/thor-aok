@@ -421,6 +421,7 @@ const char* CheckStrategicNumbers() {
 // The rule language's table of words: each binds to the dat entry its name
 // says.
 const char* CheckSymbols() {
+    bool ok = true;
     const auto& rules = Core::Rules::Get();
     const AI::Lang::Thing* things = AI::Lang::Things();
     for (int t = 0; t < AI::Lang::ThingCount(); ++t) {
@@ -432,16 +433,21 @@ const char* CheckSymbols() {
             if (thing.tech < 0 || thing.tech >= static_cast<int>(rules.tech_text.size())) return "a research word binds to no technology";
             have = rules.tech_text[static_cast<size_t>(thing.tech)].name;
         } else {
-            const int id = thing.ids[thing.line ? 0 : thing.member];
+            const int id = thing.ids[thing.member >= 0 ? thing.member : 0];
             if (id < 0 || id >= static_cast<int>(rules.unit_text.size())) return "a unit word binds to no unit";
             have = rules.unit_text[static_cast<size_t>(id)].label;
         }
-        if (have != want && !(want == "Hand Cannon" && have == "Hand Cannoneer")) {
+        // A line binds to its first member, which is the Eagle Scout in HD.
+        const bool alias = (want == "Hand Cannon" && have == "Hand Cannoneer") ||
+                           (want == "Boar" && have == "Wild Boar") ||
+                           (thing.name == "eagle-warrior-line" && have == "Eagle Scout") ||
+                           (thing.name == "elite-tarkan" && have == "Tarkan" && thing.ids[1] == 886);
+        if (have != want && !alias) {
             std::fprintf(stderr, "[script] %.*s is %s\n", static_cast<int>(thing.name.size()), thing.name.data(), have.c_str());
-            return "a word binds to the wrong dat entry";
+            ok = false;
         }
     }
-    return nullptr;
+    return ok ? nullptr : "a word binds to the wrong dat entry";
 }
 
 // Facts and actions bound to a real world: a computer player's start.

@@ -35,7 +35,16 @@ bool CheckHdCivs() {
                      Core::Rules::EffectById(rules->tech_tree) != nullptr &&
                      !AI::Lang::CivSymbol(civ).empty() && Core::CivNameId(civ) != 10230;
         bool castle_unit = false;
+        bool foreign_bonus = false;
         if (player != nullptr) {
+            for (size_t id = 0; id < player->techs.size(); ++id) {
+                const auto* tech = Core::Rules::Tech(static_cast<int>(id));
+                if (tech != nullptr && tech->civ >= 0 && tech->civ != civ &&
+                    player->techs[id].state == ECS::Players::TechState::Done) {
+                    foreign_bonus = true;
+                    break;
+                }
+            }
             for (size_t id = 0; id < player->units.size(); ++id) {
                 const auto& unit = player->units[id];
                 if (!unit.enabled) continue;
@@ -46,9 +55,9 @@ bool CheckHdCivs() {
                 }
             }
         }
-        if (!valid || !castle_unit) {
-            std::printf("hdcivs: civ %d failed initialization=%d castle_unit=%d\n",
-                        civ, valid, castle_unit);
+        if (!valid || !castle_unit || foreign_bonus) {
+            std::printf("hdcivs: civ %d failed initialization=%d castle_unit=%d foreign_bonus=%d\n",
+                        civ, valid, castle_unit, foreign_bonus);
             ok = false;
         }
     }
