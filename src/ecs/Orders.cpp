@@ -431,11 +431,28 @@ void Attack(entt::registry& registry, const Physics::Grid& grid, const Core::Att
 }
 
 void PutToWork(entt::registry& registry, entt::entity worker_entity, entt::entity site) {
+    auto& worker = registry.get<Components::Worker>(worker_entity);
+    // The gathering it leaves for the site is what it goes back to once the
+    // site stands, as a Conquerors villager does.
+    const bool gathering = worker.job == Components::VillagerJob::Forage ||
+                           worker.job == Components::VillagerJob::Lumber ||
+                           worker.job == Components::VillagerJob::Gold ||
+                           worker.job == Components::VillagerJob::Mine ||
+                           worker.job == Components::VillagerJob::Hunt ||
+                           worker.job == Components::VillagerJob::Shepherd ||
+                           worker.job == Components::VillagerJob::Fish;
+    if (gathering && registry.valid(worker.target_resource) &&
+        registry.all_of<Components::Resource>(worker.target_resource)) {
+        worker.return_resource = worker.target_resource;
+        worker.return_job = worker.job;
+    } else {
+        worker.return_resource = entt::null;
+        worker.return_job = Components::VillagerJob::None;
+    }
     DropCurrentJob(registry, worker_entity);
     // Routing is the worker system's: it walks to the edge of the footprint
     // rather than into it.
     registry.remove<Components::Path>(worker_entity);
-    auto& worker = registry.get<Components::Worker>(worker_entity);
     worker.state = Core::UnitState::Building;
     worker.target_building = site;
     // The resource it worked before is no longer its job.
