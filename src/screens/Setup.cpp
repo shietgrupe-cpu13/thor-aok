@@ -8,8 +8,6 @@
 #include "core/Strings.h"
 #include "hal/Audio.h"
 #include "hal/GraphicCache.h"
-#include "hal/Mobile.h"
-#include "hal/MobileList.h"
 #include "hal/Net.h"
 #include "hal/TextInput.h"
 #include "net/Lobby.h"
@@ -20,7 +18,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <ctime>
 
 namespace Screens::Setup {
@@ -906,48 +903,6 @@ void Draw(SDL_Renderer* r, const Pointer& p) {
 
 void HandleEvent(const SDL_Event& e, const Pointer& p, Request& request) {
     (void)p;
-    // On touch layouts, defer choosing an open list until release so a swipe
-    // can scroll it. The existing handlers still apply the actual choice.
-    static bool tracking = false, dragged = false;
-    static int start_y = 0, initial_scroll = 0;
-    static DropDown* owner = nullptr;
-    if (HAL::Mobile::Enabled()) {
-        const auto drops = Network() ? LobbyDropDowns(State()) : SetupDropDowns(State());
-        DropDown* open = nullptr;
-        for (auto* d : drops) if (d->open) { open = d; break; }
-        if (owner != open) { tracking = dragged = false; owner = open; }
-        auto scroll = [&](int value) {
-            if (!open) return;
-            const int max = std::max(0, static_cast<int>(open->items.size()) - DropDownRows(*open, kMenuHeight));
-            open->scroll = std::clamp(value, 0, max);
-        };
-        if (open && e.type == SDL_MOUSEWHEEL) {
-            scroll(open->scroll - e.wheel.y);
-            return;
-        }
-        if (open && e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
-            tracking = true; dragged = false; start_y = e.button.y; initial_scroll = open->scroll;
-            return;
-        }
-        if (open && tracking && e.type == SDL_MOUSEMOTION) {
-            const int delta = start_y - e.motion.y;
-            if (std::abs(delta) >= 8) dragged = true;
-            if (dragged) {
-                const int row = std::max(1, DropDownItemRect(*open, 0, kMenuHeight).h);
-                scroll(HAL::Mobile::ScrollRows(initial_scroll, delta, row,
-                    static_cast<int>(open->items.size()), DropDownRows(*open, kMenuHeight)));
-            }
-            return;
-        }
-        if (open && tracking && e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {
-            tracking = false;
-            if (dragged) { dragged = false; return; }
-            SDL_Event choose = e;
-            choose.type = SDL_MOUSEBUTTONDOWN;
-            if (Network()) LobbyEvent(choose, request); else SingleEvent(choose, request);
-            return;
-        }
-    }
     if (Network()) LobbyEvent(e, request);
     else SingleEvent(e, request);
 }

@@ -12,14 +12,13 @@ namespace Core {
 class InputManager {
     friend struct ThorAccess;   // thor/Thor.cpp: the deck's commands
 public:
+    void CancelTouchDrag() { is_dragging = false; wall_drag = false; minimap_dragging = false; }
     static InputManager& Get() {
         static InputManager instance;
         return instance;
     }
 
     void ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Rendering::Renderer& renderer);
-    void CancelTouchDrag() { is_dragging = false; wall_drag = false; minimap_dragging = false; }
-    void CancelPending() { placing_building = false; wall_drag = false; pending_order = PendingOrder::None; }
 
     // The most the player may select at once: the original's forty, or no
     // limit (Profile::Options::no_selection_limit).

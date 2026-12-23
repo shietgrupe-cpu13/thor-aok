@@ -4,6 +4,11 @@
 
 namespace HAL::Touch {
 
+// Synthetic world taps use the existing mouse command path.
+inline constexpr Uint32 kWorldTap = 0xfffffffeu;
+inline constexpr Uint32 kWorldBox = 0xfffffffdu;
+void SetWorld(bool active);
+
 // Touch controls played as a mouse: the fingers are turned into the mouse SDL
 // already reports, so everything that reads the mouse works unchanged.
 //
@@ -21,12 +26,6 @@ namespace HAL::Touch {
 // nothing.
 void Enable();
 bool Enabled();
-void SetWorld(bool active);
-bool Aiming();
-bool HasAim();
-void ConfirmPlacement();
-constexpr Uint32 kMobileMouse = 0x4d4f4249u;
-constexpr Uint32 kMobileBox = 0x4d4f424au;
 
 // A finger, or the controls' hold timer going off: true when the event was the
 // controls' and has been dealt with.
@@ -42,7 +41,7 @@ void TakePan(float& dx, float& dy);
 void TakeZoom(float& factor, float& x, float& y);
 
 // Set once a frame by the game: whether the next touch aims.
-void SetAiming(bool aiming);
+void SetAiming(bool aiming, bool wall = false);
 
 // Whether the pointer is a mouse's: one is plugged in, as the system tells it
 // (Android), or a controller's stick moved the pointer last (hal/Pointer); a

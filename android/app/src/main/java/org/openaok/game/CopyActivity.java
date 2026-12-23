@@ -57,10 +57,10 @@ public class CopyActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Diagnostics.stage(this, "Launcher opened");
-        Immersive.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         final int installed = installedVersion();
         build();
+        Immersive.apply(this);
         if (installed == BuildConfig.DATA_VERSION) {
             // Thor AoK's start screen: play, or choose a new data folder.
             play.setText(getString(R.string.play));
@@ -94,8 +94,7 @@ public class CopyActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
         layout.setBackgroundColor(Color.BLACK);
-        int padding = MobileSettings.dp(this, 20);
-        layout.setPadding(padding, padding, padding, padding);
+        layout.setPadding(96, 0, 96, 0);
         status = new TextView(this);
         status.setTextColor(Color.rgb(230, 200, 120));
         status.setTextSize(18);
@@ -128,18 +127,13 @@ public class CopyActivity extends Activity {
         buttons.addView(choose);
         buttons.addView(play);
         layout.addView(buttons);
-        Button settings = new Button(this);
-        settings.setText("Mobile settings");
-        settings.setOnClickListener(v -> MobileSettings.show(this, () -> Immersive.apply(this)));
-        layout.addView(settings);
         Button diagnostics = new Button(this);
         diagnostics.setText("Copy or share diagnostics");
         diagnostics.setOnClickListener(v -> Diagnostics.actions(this));
         layout.addView(diagnostics);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(layout);
-        setContentView(scroll);
+        setContentView(layout);
+        layout.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -311,7 +305,6 @@ public class CopyActivity extends Activity {
     }
 
     private void play() {
-        Diagnostics.stage(this, "Game launch requested");
         startActivity(new Intent(this, GameActivity.class));
         finish();
     }

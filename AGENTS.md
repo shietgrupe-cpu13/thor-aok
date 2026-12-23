@@ -6,6 +6,10 @@ This fork targets independent mobile-first development. Keep changes small and
 reviewable. The initial baseline preserves upstream gameplay, controls, and asset
 conversion. Change those areas only when explicitly requested.
 
+Keep the upstream menus, in-game HUD, artwork, layout, and command buttons.
+Mobile work is limited to touch gestures, Android display compatibility,
+diagnostics and build verification unless the owner explicitly requests a UI change.
+
 ## Source and attribution
 
 Keep upstream commits, LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, and LICENSES/
@@ -43,10 +47,6 @@ gh run list --workflow android.yml and gh run view RUN_ID --log-failed.
 Confirm the ARM64 APK verification and artifact upload passed. Investigate
 failures before merging. Preserve the run link and any device verification
 results in the PR.
-
-For mobile changes, run the data free gesture and geometry checks in the
-Android workflow. Check the exact source commit, APK checksum and signing
-fingerprint. Track physical device acceptance separately in the PR.
 
 ## Upstream synchronization
 

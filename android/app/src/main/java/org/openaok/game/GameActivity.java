@@ -6,8 +6,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
-import android.view.MotionEvent;
-import android.view.ViewGroup;
 import android.window.OnBackInvokedDispatcher;
 
 import org.libsdl.app.SDLActivity;
@@ -29,7 +27,6 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     /** Intent extra: true keeps the whole interface on the top screen, as upstream. */
     public static final String EXTRA_SINGLE = "single";
     private ThorScreens screens;
-    private MobileHud hud;
 
     @Override
     protected String[] getLibraries() {
@@ -39,15 +36,20 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Immersive.safeWindow(this);
+        Diagnostics.stage(this, "Game activity started");
         // The AYN Thor: the interface goes to the deck on the second screen
         // and the map takes the whole top screen (src/thor/Thor.cpp).
-        Immersive.apply(this);
-        Diagnostics.stage(this, "Game activity started");
-        hud = new MobileHud(this);
-        if (mLayout != null) mLayout.addView(hud, new ViewGroup.LayoutParams(-1, -1));
-        screens = new ThorScreens(this);
-        screens.start();
-        updateDisplayMode();
+        boolean dual = !getIntent().getBooleanExtra(EXTRA_SINGLE, false) && ThorScreens.hasSecondScreen(this);
+        try {
+            ThorBridge.setDualScreen(dual);
+        } catch (UnsatisfiedLinkError e) {
+            dual = false;
+        }
+        if (dual) {
+            screens = new ThorScreens(this);
+            screens.start();
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
@@ -59,7 +61,6 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
 
     @Override
     protected void onDestroy() {
-        if (hud != null) hud.stop();
         if (screens != null) {
             screens.stop();
             screens = null;
@@ -71,8 +72,6 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     @Override
     protected void onResume() {
         super.onResume();
-        Immersive.apply(this);
-        if (hud != null) hud.start();
         if (screens != null) screens.resume();
         inputs().registerInputDeviceListener(this, null);
         reportMouse();
@@ -80,56 +79,9 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
 
     @Override
     protected void onPause() {
-        if (hud != null) hud.stop();
-        try { ThorBridge.cancelTouch(); } catch (UnsatisfiedLinkError ignored) {}
         inputs().unregisterInputDeviceListener(this);
         if (screens != null) screens.pause();
         super.onPause();
-    }
-
-    boolean useSecondary() {
-        return !getIntent().getBooleanExtra(EXTRA_SINGLE, false) && MobileSettings.value(this, "mode", 0) == 0;
-    }
-
-    void updateDisplayMode() {
-        boolean dual = screens != null && screens.deck() != null;
-        boolean mobile = !dual && MobileSettings.value(this, "mode", 0) != 2;
-        try {
-            ThorBridge.setDualScreen(dual);
-            int fps = MobileSettings.value(this, "fps", 1);
-            ThorBridge.configureMobile(mobile, getResources().getDisplayMetrics().density,
-                    MobileSettings.value(this, "pan", 100), MobileSettings.value(this, "zoom", 100),
-                    MobileSettings.flag(this, "edge", false), hud != null && hud.box(),
-                    hud != null && hud.additive(), MobileSettings.flag(this, "double", true),
-                    fps == 0 ? 30 : fps == 1 ? 60 : 0, MobileSettings.value(this, "render", 100),
-                    MobileSettings.flag(this, "perf", false));
-        } catch (UnsatisfiedLinkError ignored) {}
-        if (hud != null) { hud.setActive(mobile); hud.refreshInsets(); }
-    }
-
-    void mobileSettings() {
-        MobileSettings.show(this, () -> {
-            if (screens != null) screens.refresh();
-            updateDisplayMode();
-            Immersive.apply(this);
-        });
-    }
-
-    @Override public void onWindowFocusChanged(boolean focus) {
-        super.onWindowFocusChanged(focus);
-        if (focus) Immersive.apply(this);
-    }
-
-    @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            try { ThorBridge.cancelTouch(); } catch (UnsatisfiedLinkError ignored) {}
-        }
-        return super.dispatchTouchEvent(e);
-    }
-
-    @Override public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        Diagnostics.stage(this, "Memory pressure level " + level);
     }
 
     @Override public void onInputDeviceAdded(int id) { reportMouse(); }

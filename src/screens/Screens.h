@@ -77,9 +77,6 @@ Id Current();
 void HandleEvent(const SDL_Event& event);
 // Draws the screen showing.
 void Draw(SDL_Renderer* r);
-bool MobileHomeAvailable();
-void DrawMobileHome(SDL_Renderer* r, int width, int height);
-void HandleMobileHome(const SDL_Event& event, int width, int height);
 // What the screens want done, once.
 Request TakeRequest();
 // The screens' network each frame: games looked for, a lobby's messages.

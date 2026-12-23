@@ -1,8 +1,7 @@
 #include "hal/Touch.h"
-#include "hal/Mobile.h"
 #include "hal/MobileGesture.h"
 #include "core/InputManager.h"
-#include "rendering/Messages.h"
+#include "rendering/UIRenderer.h"
 
 #include <algorithm>
 #include <atomic>
@@ -73,71 +72,46 @@ struct State {
     bool haptic_tried = false;
 };
 State g;
-Mobile::Gesture mobile_gesture;
-bool mobile_world = false;
-bool mobile_box = false;
-bool has_aim = false;
-float aim_x = 0, aim_y = 0;
-bool WindowSize(int& w, int& h);
+Gesture gesture;
+bool world_enabled = false, world_active = false, wall_aiming = false;
+SDL_FingerID world_fingers[kMaxFingers];
+int world_count = 0;
 float FrameScale();
 
-// Send window coordinates through the same translation and input path as a
-// mouse. The marker distinguishes mobile context taps from physical clicks.
-void MobileButton(bool down, float x, float y, Uint8 clicks = 1, bool box = false) {
+void WorldButton(bool down, float x, float y, Uint32 marker, int clicks = 1) {
     Pointer::Move(x, y, true);
     SDL_Event e{};
     e.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
-    e.button.which = box ? kMobileBox : kMobileMouse;
+    e.button.which = marker;
     e.button.button = SDL_BUTTON_LEFT;
     e.button.state = down ? SDL_PRESSED : SDL_RELEASED;
-    e.button.clicks = clicks;
-    e.button.x = static_cast<int>(x);
-    e.button.y = static_cast<int>(y);
+    e.button.clicks = static_cast<Uint8>(clicks);
+    e.button.x = static_cast<int>(x); e.button.y = static_cast<int>(y);
     SDL_PushEvent(&e);
 }
 
-void MobileResult(const Mobile::Result& r) {
-    using A = Mobile::Action;
+void WorldResult(const Result& r) {
     switch (r.action) {
-    case A::Tap: case A::DoubleTap: {
-        const Uint8 clicks = r.action == A::DoubleTap ? 2 : 1;
-        MobileButton(true, r.x, r.y, clicks, mobile_box);
-        MobileButton(false, r.x, r.y, clicks, mobile_box);
+    case Action::Tap: case Action::DoubleTap:
+        WorldButton(true, r.x, r.y, kWorldTap, r.action == Action::DoubleTap ? 2 : 1);
+        WorldButton(false, r.x, r.y, kWorldTap, r.action == Action::DoubleTap ? 2 : 1);
         break;
-    }
-    case A::Aim:
-        aim_x = r.x; aim_y = r.y; has_aim = true;
+    case Action::Aim: case Action::BoxMove: Pointer::Move(r.x, r.y, true); break;
+    case Action::BoxStart:
+        WorldButton(true, r.dx, r.dy, kWorldBox);
         Pointer::Move(r.x, r.y, true);
         break;
-    case A::BoxStart:
-        MobileButton(true, r.dx, r.dy, 1, true);
-        Pointer::Move(r.x, r.y, true);
-        break;
-    case A::BoxMove: Pointer::Move(r.x, r.y, true); break;
-    case A::BoxEnd: MobileButton(false, r.x, r.y, 1, true); break;
-    case A::Pan: case A::Pinch: {
-        int w = 0, h = 0;
-        if (WindowSize(w, h)) {
-            const float scale = FrameScale();
-            g.pan_dx += r.dx / scale * Mobile::Pan();
-            g.pan_dy += r.dy / scale * Mobile::Pan();
-        }
-        if (r.action == A::Pinch) {
-            g.zoom *= std::pow(std::clamp(r.factor, .5f, 2.f), Mobile::Zoom());
+    case Action::BoxEnd: WorldButton(false, r.x, r.y, kWorldBox); break;
+    case Action::Pan: case Action::Pinch: {
+        float scale = FrameScale();
+        g.pan_dx += r.dx / scale; g.pan_dy += r.dy / scale;
+        if (r.action == Action::Pinch) {
+            g.zoom *= std::clamp(r.factor, .5f, 2.f);
             g.pan_x = r.x; g.pan_y = r.y;
         }
         break;
     }
-    case A::Help:
-        Rendering::Messages::Post("Tap to select or order. Drag to pan. Use Box for multiple selection.");
-        break;
-    case A::Cancel: {
-        SDL_Event e{};
-        e.type = g.hold_event;
-        e.user.code = -1;
-        SDL_PushEvent(&e);
-        break;
-    }
+    case Action::Cancel: Core::InputManager::Get().CancelTouchDrag(); break;
     default: break;
     }
 }
@@ -384,15 +358,18 @@ void Enable() {
 }
 
 bool Enabled() { return g.enabled; }
+
 void SetWorld(bool active) {
-    if (!active) {
-        mobile_gesture.Cancel();
-        mobile_box = false;
-        has_aim = false;
-        g.pan_dx = g.pan_dy = 0;
-        g.zoom = 1;
+#ifdef __ANDROID__
+    if (!active && world_enabled) {
+        WorldResult(gesture.Cancel());
+        world_active = false; world_count = 0;
+        g.pan_dx = g.pan_dy = 0; g.zoom = 1;
     }
-    mobile_world = active;
+    world_enabled = active;
+#else
+    (void)active;
+#endif
 }
 
 bool MouseAttached() { return g_mouse || !Pointer::ByFinger(); }
@@ -404,18 +381,7 @@ void TakeZoom(float& factor, float& x, float& y) {
     g.zoom = 1.0f;
 }
 
-void SetAiming(bool aiming) {
-    g.aiming = aiming;
-    if (!aiming) has_aim = false;
-}
-bool Aiming() { return g.aiming; }
-bool HasAim() { return has_aim; }
-void ConfirmPlacement() {
-    if (g.aiming && has_aim) {
-        MobileButton(true, aim_x, aim_y);
-        MobileButton(false, aim_x, aim_y);
-    }
-}
+void SetAiming(bool aiming, bool wall) { g.aiming = aiming; wall_aiming = wall; }
 
 void TakePan(float& dx, float& dy) {
     dx = g.pan_dx;
@@ -426,18 +392,17 @@ void TakePan(float& dx, float& dy) {
 
 bool Handle(const SDL_Event& event) {
     if (!g.enabled) return false;
+#ifdef __ANDROID__
+    if (event.type == SDL_APP_WILLENTERBACKGROUND && world_active) {
+        WorldResult(gesture.Cancel());
+        world_active = false; world_count = 0;
+        g.pan_dx = g.pan_dy = 0; g.zoom = 1;
+        return false;
+    }
+#endif
     if (g.hold_event != 0 && g.hold_event != static_cast<Uint32>(-1) && event.type == g.hold_event) {
-        if (event.user.code == -2) {
-            MobileResult(mobile_gesture.Cancel());
-            Core::InputManager::Get().CancelTouchDrag();
-            return true;
-        }
-        if (event.user.code == -1) {
-            Core::InputManager::Get().CancelTouchDrag();
-            return true;
-        }
-        if (Mobile::Enabled() && mobile_world) {
-            if (static_cast<Uint32>(event.user.code) == g.serial) MobileResult(mobile_gesture.Hold());
+        if (world_active) {
+            if (static_cast<Uint32>(event.user.code) == g.serial && gesture.Hold().action == Action::Hold) Tick();
             return true;
         }
         if (g.mode == Mode::Pending && static_cast<Uint32>(event.user.code) == g.serial) {
@@ -459,23 +424,38 @@ bool Handle(const SDL_Event& event) {
     if (!WindowSize(w, h)) return true;
     const float x = event.tfinger.x * w;
     const float y = event.tfinger.y * h;
-    if (Mobile::Enabled() && mobile_world) {
+#ifdef __ANDROID__
+    if (!world_active && world_enabled && !wall_aiming && g.count == 0 && event.type == SDL_FINGERDOWN) {
+        if (auto* window = MainWindow()) {
+            int gx = 0, gy = 0;
+            window->ToGame(static_cast<int>(x), static_cast<int>(y), gx, gy);
+            if (gx >= 0 && gy >= 0 && gx < window->GetWidth() && gy < window->GetHeight() &&
+                !Rendering::UIRenderer::OverInterface(window->GetWidth(), window->GetHeight(), gx, gy)) {
+                world_active = true;
+            }
+        }
+    }
+    if (world_active) {
         const auto id = event.tfinger.fingerId;
-        const float slop = 8 * Mobile::Density();
         if (event.type == SDL_FINGERDOWN) {
-            mobile_box = Mobile::Box();
-            MobileResult(mobile_gesture.Down(id, x, y, mobile_box, g.aiming));
-            if (mobile_gesture.Pending()) {
+            if (world_count < kMaxFingers) world_fingers[world_count++] = id;
+            WorldResult(gesture.Down(id, x, y, g.aiming));
+            if (gesture.Pending()) {
                 ++g.serial;
                 SDL_AddTimer(kHoldMs, HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
             }
         } else if (event.type == SDL_FINGERMOTION) {
-            MobileResult(mobile_gesture.Move(id, x, y, slop, mobile_box));
+            WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f, 6.f, 28.f)));
         } else {
-            MobileResult(mobile_gesture.Up(id, x, y, SDL_GetTicks(), slop, Mobile::Doubles()));
+            WorldResult(gesture.Up(id, x, y, SDL_GetTicks(), std::clamp(h * .012f, 6.f, 28.f)));
+            for (int i = 0; i < world_count; ++i) if (world_fingers[i] == id) {
+                world_fingers[i] = world_fingers[--world_count]; break;
+            }
+            if (world_count == 0) world_active = false;
         }
         return true;
     }
+#endif
     switch (event.type) {
     case SDL_FINGERDOWN:
         Down(event.tfinger.fingerId, x, y);
@@ -493,13 +473,6 @@ bool Handle(const SDL_Event& event) {
 } // namespace HAL::Touch
 
 #ifdef __ANDROID__
-extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_ThorBridge_cancelTouch(JNIEnv*, jclass) {
-    if (!HAL::Mobile::Enabled()) return;
-    SDL_Event e{};
-    e.type = HAL::Touch::g.hold_event;
-    e.user.code = -2;
-    if (e.type != 0 && e.type != static_cast<Uint32>(-1)) SDL_PushEvent(&e);
-}
 // GameActivity, whenever a device comes or goes: whether one of them is a mouse.
 extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeMouseAttached(
     JNIEnv*, jclass, jboolean attached) {

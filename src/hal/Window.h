@@ -64,10 +64,6 @@ public:
     // The game's screen size. Every layout above this layer uses these.
     int GetWidth() const { return game_w; }
     int GetHeight() const { return game_h; }
-    void OutputSize(int& w, int& h) const { w = output_w; h = output_h; }
-    float FrameScaleX() const { return static_cast<float>(frame_w) / game_w; }
-    float FrameScaleY() const { return static_cast<float>(frame_h) / game_h; }
-    bool IsFrame(SDL_Texture* t) const { return t != nullptr && t == frame; }
     void GetSize(int& w, int& h) const { w = game_w; h = game_h; }
 
     // Maps a window position (an SDL event's, or the mouse's) into the frame.
@@ -103,8 +99,6 @@ private:
     SDL_Texture*  frame    = nullptr;
     int game_w = 1024;
     int game_h = 768;
-    int frame_w = 1024, frame_h = 768, frame_percent = 100;
-    int output_w = 0, output_h = 0;
     bool held_mouse = false;
     int held_x = 0;
     int held_y = 0;

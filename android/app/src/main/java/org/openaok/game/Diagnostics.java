@@ -46,19 +46,9 @@ final class Diagnostics {
                     .append(cut.getSafeInsetTop()).append("/").append(cut.getSafeInsetRight()).append("/")
                     .append(cut.getSafeInsetBottom()).append("\n");
         }
-        s.append("Mode ").append(MobileSettings.value(a, "mode", 0))
-                .append(", safe area ").append(MobileSettings.value(a, "safe", 0))
-                .append(", HUD ").append(MobileSettings.value(a, "scale", 100)).append("%\n");
-        if (MobileSettings.flag(a, "perf", false)) {
-            android.os.Debug.MemoryInfo memory = new android.os.Debug.MemoryInfo();
-            android.os.Debug.getMemoryInfo(memory);
-            s.append("Process PSS ").append(memory.getTotalPss()).append(" KiB\n");
-            try {
-                for (String line : Files.readAllLines(new File("/proc/self/status").toPath())) {
-                    if (line.startsWith("VmRSS:")) { s.append(line).append("\n"); break; }
-                }
-            } catch (Exception ignored) {}
-        }
+        android.os.Debug.MemoryInfo memory = new android.os.Debug.MemoryInfo();
+        android.os.Debug.getMemoryInfo(memory);
+        s.append("Process PSS ").append(memory.getTotalPss()).append(" KiB\n");
         try { s.append(ThorBridge.diagnostics()).append("\n"); } catch (UnsatisfiedLinkError ignored) {}
         try {
             if (log(a).length() <= 20000) s.append("Stages\n")

@@ -2,7 +2,6 @@
 #include "thor/Thor.h"
 #include "hal/Pad.h"
 #include "hal/Touch.h"
-#include "hal/Mobile.h"
 #include "hal/Window.h"
 #include "audio/Voices.h"
 #include "rendering/HudLayout.h"
@@ -1075,13 +1074,13 @@ void InputManager::Update(Rendering::Renderer& renderer, float dt_seconds, int w
     cy -= drag_y / renderer.target_camera_zoom;
     renderer.camera_x -= drag_x / renderer.camera_zoom;
     renderer.camera_y -= drag_y / renderer.camera_zoom;
-    HAL::Touch::SetAiming((placing_building && (!ECS::Walls::IsWall(building_to_place) || HAL::Mobile::Enabled())) ||
-                          pending_order != PendingOrder::None);
+    HAL::Touch::SetAiming((placing_building && !ECS::Walls::IsWall(building_to_place)) ||
+                          pending_order != PendingOrder::None,
+                          placing_building && ECS::Walls::IsWall(building_to_place));
 
     // Edge scrolling wants a mouse: a finger leaves the pointer where it
     // lifted, which may well be on an edge.
-    if (mouse_in_window && HAL::Touch::MouseAttached() &&
-        (!HAL::Mobile::Enabled() || HAL::Mobile::Edge())) {
+    if (mouse_in_window && HAL::Touch::MouseAttached()) {
         const int edge = 15;
         if (current_mouse_x <= edge) cx -= pan_speed;
         if (current_mouse_x >= win_w - edge) cx += pan_speed;
@@ -1448,7 +1447,7 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
             top.ToSpace(mx, my, tx, ty);
             panel.ToSpace(mx, my, px, py);
             // The interface is on the Thor's deck: nothing of it is here.
-            if (Thor::Deck()) tx = ty = px = py = -100000;
+            if (Thor::Dual()) tx = ty = px = py = -100000;
 
             // The top bar's buttons, and those round the mini-map.
             if (const int bar = Rendering::UIRenderer::BarButtonAt(top.w, tx, ty);
@@ -1617,22 +1616,20 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
             // With one mouse button (Options, Two-Button Mouse Interface
             // off), a left click both selects and orders: it gives the order
             // a right click would wherever there is one.
-            const bool mobile_tap = event.button.which == HAL::Touch::kMobileMouse;
-            if (mobile_tap) {
-                current_mouse_x = mx;
-                current_mouse_y = my;
-                mouse_in_window = true;
+            const bool world_tap = event.button.which == HAL::Touch::kWorldTap;
+            bool own_target = false;
+            if (world_tap) {
+                current_mouse_x = mx; current_mouse_y = my; mouse_in_window = true;
                 UpdateIntent(sim, renderer);
+                const auto target = Rendering::EntityRenderer::PickAt(registry, ax, ay);
+                const auto* owner = target != entt::null ? registry.try_get<ECS::Components::Owner>(target) : nullptr;
+                own_target = owner && owner->player_id == Core::LocalPlayer() &&
+                    registry.all_of<ECS::Components::Selectable>(target) && pending_order == PendingOrder::None;
+                // A second tap on terrain or an enemy must not issue another order.
+                if (event.button.clicks >= 2 && !own_target) return;
             }
-            bool select_friendly = false;
-            if (mobile_tap) {
-                const auto art = Rendering::EntityRenderer::PickAt(registry, ax, ay);
-                const auto* owner = art != entt::null ? registry.try_get<ECS::Components::Owner>(art) : nullptr;
-                select_friendly = owner && owner->player_id == Core::LocalPlayer() &&
-                    registry.all_of<ECS::Components::Selectable>(art) && pending_order == PendingOrder::None;
-            }
-            if ((mobile_tap || !Core::Profile::Current().two_button_mouse) &&
-                !select_friendly && event.button.clicks < 2 && LeftClickOrders(sim, renderer, mx, my)) {
+            if ((world_tap || !Core::Profile::Current().two_button_mouse) && !own_target &&
+                (!world_tap || event.button.clicks < 2) && LeftClickOrders(sim, renderer, mx, my)) {
                 SDL_Event as_right = event;
                 as_right.button.button = SDL_BUTTON_RIGHT;
                 ProcessEvent(as_right, sim, renderer);
@@ -1657,7 +1654,7 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                 float gx = 0.0f, gy = 0.0f;
                 int px = 0, py = 0;
                 panel.ToSpace(event.button.x, event.button.y, px, py);
-                if (Thor::Deck()) px = py = -100000;
+                if (Thor::Dual()) px = py = -100000;
                 if (px >= well.x && px < well.x + well.w && py >= well.y && py < well.y + well.h &&
                     Rendering::UIRenderer::MinimapUnproject(well, static_cast<float>(px),
                                                             static_cast<float>(py),
@@ -2251,11 +2248,8 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                     ECS::Vision::Shows(registry, Core::LocalPlayer(), art)) {
                     best = art;
                 }
-                if (event.button.which == HAL::Touch::kMobileMouse && event.button.clicks >= 2 &&
-                    best == entt::null) return;
                 const SDL_Keymod mods = SDL_GetModState();
-                const bool adding = (mods & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI)) != 0 ||
-                    (event.button.which == HAL::Touch::kMobileBox && HAL::Mobile::Additive());
+                const bool adding = (mods & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI)) != 0;
                 auto own = [&](entt::entity e) {
                     const auto* o = registry.try_get<ECS::Components::Owner>(e);
                     return o != nullptr && o->player_id == Core::LocalPlayer();
@@ -2283,12 +2277,6 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                         auto sp = IsometricMath::WorldToScreen(t.position.x, t.position.y);
                         const float asx = sp.x - cam_x;
                         const float asy = sp.y - cam_y;
-                        if (event.button.which == HAL::Touch::kMobileMouse) {
-                            const float dx = asx - event.button.x / zoom;
-                            const float dy = asy - event.button.y / zoom;
-                            if (dx * dx + dy * dy > 180.f * 180.f ||
-                                !ECS::Vision::Shows(registry, Core::LocalPlayer(), e)) continue;
-                        }
                         if (asx < 0 || asy < 0 || asx >= last_win_w / zoom || asy >= last_win_h / zoom) {
                             continue;
                         }
@@ -2324,8 +2312,7 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                 // when it caught no units at all. Ctrl or Shift adds to what
                 // is already selected, up to the selection limit.
                 const SDL_Keymod mods = SDL_GetModState();
-                const bool adding = (mods & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI)) != 0 ||
-                    (event.button.which == HAL::Touch::kMobileBox && HAL::Mobile::Additive());
+                const bool adding = (mods & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI)) != 0;
                 std::vector<entt::entity> units, buildings;
                 for (auto e : view) {
                     // Scenery is never swept up by a box; the player's own

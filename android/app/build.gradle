@@ -24,19 +24,13 @@ android {
     defaultConfig {
         // Thor AoK: its own package, beside an upstream OpenAoK if one is installed.
         applicationId 'de.harmssi.thoraok'
-        // A separate package allows launcher smoke tests without touching
-        // the installed game's data or requiring its signing key.
-        if (project.findProperty('smokePackage') == 'true') {
-            applicationIdSuffix '.smoketest'
-            versionNameSuffix '-smoke'
-        }
         minSdk 29
         targetSdk 36
         // Minutes since 1970: a later build always installs over an earlier.
         versionCode((int) (System.currentTimeMillis() / 60000L))
         versionName(System.getenv('OPENAOK_VERSION') ?: 'dev')
         buildConfigField 'int', 'DATA_VERSION', dataVersion
-        buildConfigField 'String', 'GIT_SHA', '"' + (System.getenv('GITHUB_SHA') ?: 'local') + '"'
+        buildConfigField 'String', 'GIT_SHA', '"' + (System.getenv('OPENAOK_GIT_SHA') ?: 'local') + '"'
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=c++_static'

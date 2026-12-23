@@ -59,19 +59,14 @@ void Renderer::Warm(ECS::Simulation& sim) {
 }
 
 void SetZoom(SDL_Renderer* sdl_r, float zoom) {
-    const auto* window = HAL::MainWindow();
-    const bool frame = window && window->IsFrame(SDL_GetRenderTarget(sdl_r));
-    const float sx = frame ? window->FrameScaleX() : 1.f;
-    const float sy = frame ? window->FrameScaleY() : 1.f;
-    SDL_RenderSetScale(sdl_r, zoom * sx, zoom * sy);
+    SDL_RenderSetScale(sdl_r, zoom, zoom);
     int w = 0, h = 0;
     if (SDL_Texture* target = SDL_GetRenderTarget(sdl_r)) {
         SDL_QueryTexture(target, nullptr, nullptr, &w, &h);
     } else {
         SDL_GetRendererOutputSize(sdl_r, &w, &h);
     }
-    const SDL_Rect whole{0, 0, static_cast<int>(std::ceil(w / (zoom * sx))),
-                               static_cast<int>(std::ceil(h / (zoom * sy)))};
+    const SDL_Rect whole{0, 0, static_cast<int>(std::ceil(w / zoom)), static_cast<int>(std::ceil(h / zoom))};
     SDL_RenderSetViewport(sdl_r, &whole);
 }
 
