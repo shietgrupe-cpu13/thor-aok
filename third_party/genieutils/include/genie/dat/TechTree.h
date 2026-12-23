@@ -28,29 +28,7 @@ class BuildingConnection;
 class UnitConnection;
 class ResearchConnection;
 
-class TechTree : public ISerializable
-{
-public:
-    void setGameVersion(GameVersion gv) override;
-
-    /// Number of total unit/tech groups
-    int32_t TotalUnitTechGroups = 1; //1
-
-    std::vector<TechTreeAge> TechTreeAges;
-
-    std::vector<BuildingConnection> BuildingConnections;
-
-    std::vector<UnitConnection> UnitConnections;
-
-    std::vector<ResearchConnection> ResearchConnections;
-
-    static unsigned short getCount(); //GameVersion gv);
-
-    bool compareTo(const TechTree &other) const;
-
-private:
-    void serializeObject() override;
-};
+class TechTree;
 
 namespace techtree {
 
@@ -226,6 +204,29 @@ public:
     int32_t LineMode = 0;
 
     bool compareTo(const ResearchConnection &other) const;
+
+private:
+    void serializeObject() override;
+};
+class TechTree : public ISerializable
+{
+public:
+    void setGameVersion(GameVersion gv) override;
+
+    /// Number of total unit/tech groups
+    int32_t TotalUnitTechGroups = 1; //1
+
+    std::vector<TechTreeAge> TechTreeAges;
+
+    std::vector<BuildingConnection> BuildingConnections;
+
+    std::vector<UnitConnection> UnitConnections;
+
+    std::vector<ResearchConnection> ResearchConnections;
+
+    static unsigned short getCount(); //GameVersion gv);
+
+    bool compareTo(const TechTree &other) const;
 
 private:
     void serializeObject() override;
