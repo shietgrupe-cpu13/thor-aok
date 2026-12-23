@@ -990,7 +990,12 @@ public:
     }
 
     uint32_t RmsScriptId(const std::string& script_name) const {
-        auto it = rms_script_ids.find(ScriptKey(script_name));
+        const std::string key = ScriptKey(script_name);
+        auto it = rms_script_ids.find(key);
+        // The original game files spell this map "Scandanavia".
+        if (it == rms_script_ids.end() && key == "scandinavia") {
+            it = rms_script_ids.find("scandanavia");
+        }
         return it == rms_script_ids.end() ? 0u : it->second;
     }
 

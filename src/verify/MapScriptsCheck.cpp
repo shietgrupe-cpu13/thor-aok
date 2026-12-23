@@ -5,20 +5,28 @@
 
 #include "core/ConfigManager.h"
 #include "core/GameSetup.h"
+#include "hal/GraphicCache.h"
 
 namespace Verify {
 
 // Every map the lobby's Map Type list offers is played from its own random
 // map script in gamedata.drs.
 bool CheckMapScripts() {
-    const char* missing = nullptr;
-    for (const char* name : Core::kMapScripts) {
-        if (missing == nullptr && Core::ConfigManager::Get().RmsScriptId(name) == 0) missing = name;
+    int available = 0;
+    for (int i = 0; i < Core::kMapScriptCount; ++i) {
+        const char* name = Core::kMapScripts[i];
+        const uint32_t id = Core::ConfigManager::Get().RmsScriptId(name);
+        // The first fifteen maps belong to the original game. Additional
+        // maps are offered only when the player's data supplies them.
+        if (id == 0 && i >= 15) continue;
+        std::string script;
+        if (id == 0 || !HAL::GraphicCache::Get().ReadGameDataText(id, script) || script.empty()) {
+            std::printf("mapscripts=missing or unreadable: %s\n", name);
+            return false;
+        }
+        ++available;
     }
-    if (missing != nullptr) {
-        std::printf("mapscripts=the lobby's \"%s\" finds no map script\n", missing);
-        return false;
-    }
+    if (available == 0) return false;
     std::printf("mapscripts=ok\n");
     return true;
 }

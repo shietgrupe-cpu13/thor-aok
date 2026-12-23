@@ -66,7 +66,26 @@ inline constexpr const char* kMapScripts[] = {
     "es_capricious_v2", "es_dingos_v2", "es_graveyards_v2", "es_metropolis_v2",
     "es_moats_v2", "es_paradiseisland_v2", "es_pilgrims_v2", "es_prairie_v2",
     "es_seasons_v2", "es_sherwood_forest_v2", "es_sherwood_heroes_v2",
-    "es_shipwreck_v2", "es_team_glaciers_v2", "es_the_unknown_v2"};
+    "es_shipwreck_v2", "es_team_glaciers_v2", "es_the_unknown_v2",
+    // Additional maps supplied with HD, including real-world maps.
+    "Blind Random", "Bog Islands", "Kilimanjaro",
+    "Mangrove Jungle", "Mountain Pass", "Nile Delta",
+    "Pacific Islands", "Real World Amazon", "Real World Australia",
+    "Real World Bohemia", "Real World Britain", "Real World Byzantium",
+    "Real World Caribbean", "Real World China", "Real World Eastafrica",
+    "Real World France", "Real World India", "Real World Indochina",
+    "Real World Indonesia", "Real World Italy", "Real World Jutland",
+    "Real World Madagascar", "Real World Malacca", "Real World Mideast",
+    "Real World Nippon", "Real World Philippines", "Real World Spain",
+    "Real World Texas", "Real World Westafrica", "Real World World",
+    "Sandbank", "Serengeti", "Socotra",
+    "Special Map Borderstones", "Special Map Canyons", "Special Map Enemyarchipelago",
+    "Special Map Enemyislands", "Special Map Farout", "Special Map Frontline",
+    "Special Map Holyline", "Special Map Innercircle", "Special Map Jungleislands",
+    "Special Map Junglelanes", "Special Map Motherland", "Special Map Openplains",
+    "Special Map Ringofwater", "Special Map Snakepit", "Special Map Theeye",
+    "Special Map Yinyang", "Water Nomad"
+};
 constexpr int kMapScriptCount = static_cast<int>(sizeof(kMapScripts) / sizeof(kMapScripts[0]));
 
 // A year of game time, as the Wonder and relic countdowns and a time limit

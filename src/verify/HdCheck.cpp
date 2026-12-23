@@ -1,12 +1,16 @@
 #include "verify/Harness.h"
 
 #include <cstdio>
+#include <filesystem>
+#include <string>
 
 #include "ai/Language.h"
 #include "core/Civilizations.h"
 #include "core/ConfigManager.h"
 #include "ecs/Players.h"
 #include "ecs/Techs.h"
+#include "scenario/Campaign.h"
+#include "scenario/Scenario.h"
 
 namespace Verify {
 
@@ -50,6 +54,40 @@ bool CheckHdCivs() {
     }
     std::printf("hdcivs=%s (%d playable)\n", ok ? "ok" : "failed", count);
     return ok;
+}
+
+// Read every converted expansion scenario through the engine's normal reader.
+bool CheckHdCampaigns() {
+    const std::filesystem::path root = "../assets/original/Campaign";
+    std::error_code error;
+    int campaigns = 0, scenarios = 0, failures = 0;
+    for (std::filesystem::directory_iterator it(root, error), end;
+         !error && it != end; it.increment(error)) {
+        const auto path = it->path();
+        const auto name = path.filename().string();
+        if (path.extension() != ".cpn" || name.size() < 4 ||
+            (name.substr(0, 4) != "fcam" && name.substr(0, 4) != "xcam")) continue;
+        ++campaigns;
+        Scenario::Campaign campaign;
+        std::string message;
+        if (!Scenario::LoadCampaign(path.string(), campaign, &message)) {
+            std::printf("hdcampaigns: %s: %s\n", name.c_str(), message.c_str());
+            ++failures;
+            continue;
+        }
+        for (int i = 0; i < static_cast<int>(campaign.scenarios.size()); ++i) {
+            Scenario::File file;
+            ++scenarios;
+            if (!Scenario::Load(path.string(), i, file, &message)) {
+                if (failures < 12) std::printf("hdcampaigns: %s [%d]: %s\n", name.c_str(), i, message.c_str());
+                ++failures;
+            }
+        }
+    }
+    if (error) ++failures;
+    std::printf("hdcampaigns=%s (%d campaigns, %d scenarios, %d failures)\n",
+                failures ? "failed" : campaigns ? "ok" : "skipped", campaigns, scenarios, failures);
+    return failures == 0;
 }
 
 } // namespace Verify

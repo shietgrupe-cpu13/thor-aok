@@ -7,6 +7,7 @@
 #include "ecs/Fog.h"
 #include "ecs/Mortality.h"
 #include "ecs/Players.h"
+#include "core/ConfigManager.h"
 #include "ecs/components/Building.h"
 #include "ecs/components/Identity.h"
 #include "ecs/components/Mortal.h"
@@ -20,10 +21,6 @@ namespace {
 
 namespace R = Core::Rules;
 
-// The dat's type of a Mill; a farm reseeds itself only beside one of its
-// owner's, as The Conquerors' farms do.
-constexpr int kMillType = 80;
-
 int WoodCost(const R::UnitRules& rules) {
     for (int i = 0; i < rules.cost_count; ++i) {
         if (rules.costs[i].resource == R::Res::Wood && rules.costs[i].paid) {
@@ -34,6 +31,8 @@ int WoodCost(const R::UnitRules& rules) {
 }
 
 bool HasMill(const entt::registry& registry, Core::PlayerId owner) {
+    const int mill_id = Core::ConfigManager::Get().GetUnitIdByName("MILL");
+    if (mill_id < 0) return false;
     auto mills = registry.view<const Components::Building, const Components::Identity,
                                const Components::Owner>();
     for (auto mill : mills) {
@@ -42,9 +41,7 @@ bool HasMill(const entt::registry& registry, Core::PlayerId owner) {
             Components::BuildingState::Complete) {
             continue;
         }
-        const R::UnitRules* rules =
-            Players::UnitOf(registry, owner, mills.get<const Components::Identity>(mill).unit_id);
-        if (rules != nullptr && rules->type == kMillType) return true;
+        if (mills.get<const Components::Identity>(mill).unit_id == mill_id) return true;
     }
     return false;
 }
@@ -85,8 +82,7 @@ void Exhaust(entt::registry& registry, Physics::Grid& grid, entt::entity resourc
         const Components::Vector2D position = at != nullptr ? at->position : Components::Vector2D{};
         Events::Emit(registry, {.kind = Events::Kind::Exhausted, .subject = resource,
                                 .player = player, .id = unit_id, .at = position});
-        // A farm that is not Gaia's, and still one of its owner's buildings,
-        // reseeds itself from the Mill the way The Conquerors' does.
+        // A completed farm can reseed when its owner has a Mill and wood.
         const bool standing = registry.all_of<Components::Building>(resource) &&
             registry.get<Components::Building>(resource).state ==
                 Components::BuildingState::Complete;

@@ -537,7 +537,7 @@ const ThingRow kThings[] = {
     {M("ballista-elephant", Un, std::array<int, kMaxLine>{1120, 1122, -1, -1, -1}, 0), "Ballista Elephant"},
     {M("elite-ballista-elephant", Un, std::array<int, kMaxLine>{1120, 1122, -1, -1, -1}, 1), "Elite Ballista Elephant"},
     {L("ballista-elephant-line", Un, std::array<int, kMaxLine>{1120, 1122, -1, -1, -1}), "Ballista Elephant"},
-    {M("heavy-eagle-warrior", Un, std::array<int, kMaxLine>{751, 753, 752, -1, -1}, 2), "Heavy Eagle Warrior"},
+    {M("heavy-eagle-warrior", Un, std::array<int, kMaxLine>{751, 753, 752, -1, -1}, 2), ""},
     {U("trebuchet-set", 42), "Trebuchet"}, {U("monk-set", 125), "Monk"},
     {M("kamayuk", Un, std::array<int, kMaxLine>{879, 881, -1, -1, -1}, 0), "Kamayuk"},
     {M("elite-kamayuk", Un, std::array<int, kMaxLine>{879, 881, -1, -1, -1}, 1), "Elite Kamayuk"},

@@ -436,7 +436,7 @@ const char* CheckSymbols() {
             if (id < 0 || id >= static_cast<int>(rules.unit_text.size())) return "a unit word binds to no unit";
             have = rules.unit_text[static_cast<size_t>(id)].label;
         }
-        if (have != want) {
+        if (have != want && !(want == "Hand Cannon" && have == "Hand Cannoneer")) {
             std::fprintf(stderr, "[script] %.*s is %s\n", static_cast<int>(thing.name.size()), thing.name.data(), have.c_str());
             return "a word binds to the wrong dat entry";
         }

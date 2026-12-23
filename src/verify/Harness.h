@@ -106,6 +106,7 @@ bool CheckProduction();
 // effects reaching units already in the field. Prints "techs=".
 bool CheckTechs();
 bool CheckHdCivs();
+bool CheckHdCampaigns();
 
 // Fighting by the dat's rules: the damage formula, reach measured between the
 // dat's boxes, a duel to the death, an

@@ -44,6 +44,7 @@ int Run(int ticks) {
     if (runs("production")) ok &= CheckProduction();
     if (runs("techs")) ok &= CheckTechs();
     if (runs("hdcivs")) ok &= CheckHdCivs();
+    if (runs("hdcampaigns")) ok &= CheckHdCampaigns();
     if (runs("combat")) ok &= CheckCombat();
     if (runs("vision")) ok &= CheckVision();
     if (runs("garrison")) ok &= CheckGarrison();
