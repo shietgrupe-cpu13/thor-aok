@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Thor AoK</string>
+    <string name="app_name">OpenAoK</string>
     <string name="deck_idle">Lance une partie sur l’écran du haut</string>
     <string name="deck_wood">BOIS</string>
     <string name="deck_food">NOURRITURE</string>

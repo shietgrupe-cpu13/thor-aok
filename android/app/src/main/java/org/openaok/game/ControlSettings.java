@@ -16,10 +16,15 @@ final class ControlSettings {
         i.putExtra("hold", p.getInt("hold", 300));
         i.putExtra("slop", p.getInt("slop", 100));
         i.putExtra("twoTap", p.getBoolean("twoTap", true));
-        i.putExtra("rail", p.getBoolean("rail", false));
+        i.putExtra("rail", p.getBoolean("rail", true));
         i.putExtra("keys", p.getInt("keys", DEFAULT_KEYS));
         i.putExtra("opacity", p.getInt("opacity", 85));
-        i.putExtra("size", p.getInt("size", 100));
+        i.putExtra("size", p.getInt("size", 90));
+        i.putExtra("pan", p.getInt("pan", 100));
+        i.putExtra("zoom", p.getInt("zoom", 100));
+        i.putExtra("velocity", p.getInt("velocity", 100));
+        i.putExtra("verbose", p.getBoolean("verbose", false));
+        i.putExtra(GameActivity.EXTRA_SINGLE, p.getBoolean("single", false));
     }
     private ControlSettings() {}
 }

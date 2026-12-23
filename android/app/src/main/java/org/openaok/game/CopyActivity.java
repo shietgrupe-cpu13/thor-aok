@@ -104,93 +104,83 @@ public class CopyActivity extends Activity {
         }
     }
 
+    private TextView heading(String text, float size, int color, boolean bold) {
+        TextView t=new TextView(this); t.setText(text);
+        MedievalStyle.type(t,size,color,bold); return t;
+    }
+    private Button action(String text, Runnable click) {
+        Button b=new Button(this); b.setText(text); MedievalStyle.button(b,false);
+        b.setOnClickListener(v -> click.run()); return b;
+    }
+    private LinearLayout column() {
+        LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); return c;
+    }
+    private void gap(LinearLayout parent, View child, int top) {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.topMargin=dp(top); parent.addView(child,p);
+    }
     private void build() {
-        layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER_HORIZONTAL);
-        layout.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{MobileStyle.BACK, 0xff172434}));
-        int pad = dp(24);
-        layout.setPadding(pad, pad, pad, pad);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
+        MedievalStyle.screen(scroll); Immersive.padInsets(scroll,true);
+        layout=column(); layout.setPadding(dp(14),dp(10),dp(14),dp(10));
         scroll.addView(layout);
-        Immersive.padInsets(scroll, true);
-        status = new TextView(this);
-        status.setTextColor(MobileStyle.TEXT);
-        status.setTextSize(16);
-        status.setGravity(Gravity.CENTER);
-        status.setBackground(MobileStyle.surface(status, MobileStyle.PANEL, MobileStyle.EDGE, 12));
-        status.setPadding(dp(12), dp(10), dp(12), dp(10));
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        bar.setVisibility(View.GONE);
-        choose = new Button(this);
-        choose.setText(getString(R.string.choose_folder));
-        choose.setOnClickListener(v -> {
-            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            try { startActivityForResult(pick, kChooseFolder); }
+        boolean wide=getResources().getConfiguration().screenWidthDp >= 600;
+        LinearLayout body=new LinearLayout(this);
+        body.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        layout.addView(body,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout hero=column(); hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setBackground(MedievalStyle.surface(this,R.drawable.launcher_wood,true));
+        hero.setPadding(dp(14),dp(10),dp(14),dp(12));
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(wide ? 0 : -1,-2,wide ? 1 : 0);
+        hp.setMargins(0,0,wide ? dp(10) : 0,wide ? 0 : dp(10)); body.addView(hero,hp);
+        hero.addView(new MedievalStyle.Emblem(this),new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView title=heading("OpenAoK",32,MedievalStyle.GOLD,true);
+        title.setGravity(Gravity.CENTER); hero.addView(title);
+        TextView dev=heading("Android development: shietgrupe-cpu13",13,MedievalStyle.INK,false);
+        dev.setGravity(Gravity.CENTER); hero.addView(dev);
+        TextView edition=heading("Unofficial community Android fork",12,MedievalStyle.MUTED,false);
+        edition.setGravity(Gravity.CENTER); gap(hero,edition,4);
+        status=heading("",15,MedievalStyle.INK,true); status.setGravity(Gravity.CENTER);
+        status.setBackground(MedievalStyle.surface(this,R.drawable.launcher_stone,true));
+        status.setPadding(dp(8),dp(8),dp(8),dp(8)); gap(hero,status,10);
+        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000); bar.setVisibility(View.GONE); MedievalStyle.progress(bar); hero.addView(bar,-1,-2);
+        play=new Button(this); play.setText(getString(R.string.play)); MedievalStyle.button(play,true);
+        play.setOnClickListener(v -> play()); gap(hero,play,8);
+        TextView version=heading("Build " + BuildConfig.VERSION_NAME,12,MedievalStyle.MUTED,false);
+        version.setGravity(Gravity.CENTER); gap(hero,version,6);
+        LinearLayout tools=column(); tools.setPadding(dp(10),dp(8),dp(10),dp(8));
+        tools.setBackground(MedievalStyle.surface(this,R.drawable.launcher_stone,true));
+        body.addView(tools,new LinearLayout.LayoutParams(wide ? 0 : -1,-2,wide ? 1.35f : 0));
+        TextView section=heading("Game hall",21,MedievalStyle.GOLD,true);
+        gap(tools,section,2);
+        choose=action(getString(R.string.choose_folder),() -> {
+            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),kChooseFolder); }
             catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }
         });
-        play = new Button(this);
-        play.setText(getString(R.string.play));
-        MobileStyle.button(play, true);
-        play.setOnClickListener(v -> play());
-        TextView title = new TextView(this);
-        title.setText("THOR AoK");
-        title.setTextColor(MobileStyle.GOLD);
-        title.setTextSize(34);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, dp(2));
-        layout.addView(title);
-        TextView version = new TextView(this);
-        version.setText("Android • " + BuildConfig.VERSION_NAME);
-        version.setTextColor(MobileStyle.MUTED); version.setTextSize(13);
-        version.setPadding(0, 0, 0, dp(14)); layout.addView(version);
-        layout.addView(status, new LinearLayout.LayoutParams(-1, -2));
-        layout.addView(bar, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(-1, -2);
-        playParams.topMargin = dp(12);
-        layout.addView(play, playParams);
-        Button diagnostics = new Button(this);
-        diagnostics.setText("Copy or share diagnostics");
-        diagnostics.setOnClickListener(v -> Diagnostics.actions(this));
-        convert = new Button(this);
-        convert.setText("Convert game folder (HD or classic)");
-        convert.setOnClickListener(v -> {
-            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), kChooseHd); }
+        convert=action("Convert game files",() -> {
+            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),kChooseHd); }
             catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }
         });
-        Button settings = new Button(this);
-        settings.setText("Touch and shortcut settings");
-        settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        Button userData = new Button(this);
-        userData.setText("Manage Documents/OpenAoK");
-        userData.setOnClickListener(v -> manageUserData());
-        Button credits = new Button(this);
-        credits.setText("About and credits");
-        credits.setOnClickListener(v -> ReleaseInfo.credits(this));
-        TextView tools = new TextView(this); tools.setText("Game setup & tools");
-        tools.setTextColor(MobileStyle.MUTED); tools.setTextSize(14);
-        tools.setPadding(0, dp(16), 0, dp(4)); layout.addView(tools);
-        actionRow(choose, convert);
-        actionRow(settings, userData);
-        actionRow(diagnostics, credits);
+        Button controls=action("Touch & shortcuts",() -> startActivity(new Intent(this,SettingsActivity.class)));
+        Button data=action("Manage player files",this::manageUserData);
+        Button game=action("Game settings",() -> startActivity(new Intent(this,GameSettingsActivity.class)));
+        Button diagnostics=action("Diagnostics",() -> Diagnostics.actions(this));
+        Button credits=action("Credits & licenses",() -> ReleaseInfo.credits(this));
+        actionRow(tools,choose,convert,wide);
+        actionRow(tools,controls,game,wide);
+        actionRow(tools,data,diagnostics,wide);
+        actionRow(tools,credits,null,wide);
         setContentView(scroll);
     }
-
-    private void actionRow(Button first, Button second) {
-        boolean wide = getResources().getConfiguration().screenWidthDp >= 560;
-        LinearLayout row = new LinearLayout(this);
+    private void actionRow(LinearLayout parent, Button first, Button second, boolean wide) {
+        LinearLayout row=new LinearLayout(this);
         row.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        layout.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        for (Button b : new Button[]{first, second}) {
-            MobileStyle.button(b, false);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(wide ? 0 : -1, -2, wide ? 1 : 0);
-            p.setMargins(dp(3), dp(4), dp(3), dp(4)); row.addView(b, p);
+        parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        for (Button b : new Button[]{first,second}) {
+            if (b==null) continue;
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(wide ? 0 : -1,-2,wide ? 1 : 0);
+            p.setMargins(dp(3),dp(3),dp(3),dp(3)); row.addView(b,p);
         }
     }
 

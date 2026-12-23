@@ -29,14 +29,15 @@ public class ConvertActivity extends Activity {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(20 * getResources().getDisplayMetrics().density);
         box.setPadding(pad,pad,pad,pad);
-        ScrollView scroll = new ScrollView(this); Immersive.padInsets(scroll, true);
+        ScrollView scroll = new ScrollView(this); MedievalStyle.screen(scroll); Immersive.padInsets(scroll, true);
         scroll.addView(box); setContentView(scroll);
-        stage = new TextView(this); stage.setTextSize(20); box.addView(stage);
+        stage = new TextView(this); MedievalStyle.type(stage,20,MedievalStyle.GOLD,true); box.addView(stage);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100); box.addView(bar);
+        bar.setMax(100); MedievalStyle.progress(bar); box.addView(bar);
         cancel = new Button(this); cancel.setText("Cancel conversion"); box.addView(cancel);
         close = new Button(this); close.setText("Return to launcher"); box.addView(close);
         share = new Button(this); share.setText("Copy or share conversion diagnostics"); box.addView(share);
+        MedievalStyle.button(cancel,false); MedievalStyle.button(close,true); MedievalStyle.button(share,false);
         close.setOnClickListener(v -> finish());
         share.setOnClickListener(v -> Diagnostics.actions(this));
         cancel.setOnClickListener(v -> requestCancel());

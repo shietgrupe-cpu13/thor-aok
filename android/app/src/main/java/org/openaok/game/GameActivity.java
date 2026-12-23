@@ -24,7 +24,7 @@ import org.libsdl.app.SDLActivity;
  */
 public class GameActivity extends SDLActivity implements InputManager.InputDeviceListener {
     private static native void nativeMouseAttached(boolean attached);
-    private static native void nativeTouchSettings(boolean classic, int hold, int slop, boolean twoTap);
+    private static native void nativeTouchSettings(boolean classic, int hold, int slop, boolean twoTap, int pan, int zoom, int velocity, boolean verbose);
     /** Intent extra: true keeps the whole interface on the top screen, as upstream. */
     public static final String EXTRA_SINGLE = "single";
     private ThorScreens screens;
@@ -42,11 +42,16 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
         try {
             nativeTouchSettings(getIntent().getBooleanExtra("classic", false),
                     getIntent().getIntExtra("hold", 300), getIntent().getIntExtra("slop", 100),
-                    getIntent().getBooleanExtra("twoTap", true));
+                    getIntent().getBooleanExtra("twoTap", true), getIntent().getIntExtra("pan", 100),
+                    getIntent().getIntExtra("zoom", 100), getIntent().getIntExtra("velocity", 100),
+                    getIntent().getBooleanExtra("verbose", false));
         } catch (UnsatisfiedLinkError ignored) {}
-        if (getIntent().getBooleanExtra("rail", false)) {
+        if (getIntent().getBooleanExtra("rail", true)) {
             ShortcutRail rail = new ShortcutRail(this, getIntent());
-            addContentView(rail, new android.view.ViewGroup.LayoutParams(-1, -1));
+            // SDL's SurfaceView is a child of mLayout. Keep the rail in the same
+            // hierarchy, above the surface, throughout pause and resume.
+            if (mLayout != null) mLayout.addView(rail, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            else addContentView(rail, new android.view.ViewGroup.LayoutParams(-1, -1));
         }
         Diagnostics.stage(this, "Game activity started");
         // The AYN Thor: the interface goes to the deck on the second screen

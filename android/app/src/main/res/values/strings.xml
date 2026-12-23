@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Thor AoK</string>
-    <string name="release_terms">Thor AoK is an independent, open-source project. By accepting, you agree to use game data you are entitled to use and to respect the rights of its owners. No commercial game assets are included.\n\nThe project software is distributed under the MIT license and the licenses of its components. The software is provided as is, without warranty. License notices are available in Credits &amp; licenses.\n\nImported game data stays on your device. If you authorize a Documents folder, player files and logs may be copied there. Review logs before sharing them. You can stop folder syncing in the launcher.\n\nAccept to continue using Thor AoK.</string>
+    <string name="app_name">OpenAoK</string>
+    <string name="release_terms">OpenAoK is an independent, open-source project. By accepting, you agree to use game data you are entitled to use and to respect the rights of its owners. No commercial game assets are included.\n\nThe project software is distributed under the MIT license and the licenses of its components. The software is provided as is, without warranty. License notices are available in Credits &amp; licenses.\n\nImported game data stays on your device. If you authorize a Documents folder, player files and logs may be copied there. Review logs before sharing them. You can stop folder syncing in the launcher.\n\nAccept to continue using OpenAoK.</string>
     <string name="release_credits">Thor AoK\n\nProject maintainer and mobile development: shietgrupe-cpu13 (GitHub)\n\nBased on OpenAoK by Zaydme8 and the OpenAoK contributors, and Thor AoK by harmssi and its contributors.\n\nThird-party components retain their respective licenses. Age of Empires is a trademark of Microsoft Corporation. This project is independent and is not endorsed by Microsoft.</string>
     <string name="deck_idle">Start a game on the top screen</string>
     <string name="deck_wood">WOOD</string>
@@ -36,7 +36,7 @@
     <string name="deck_goto_empty">Your buildings appear here</string>
     <string name="deck_placing">Tap the top screen to place the building</string>
     <string name="launch_need">Convert your Age of Empires II game folder here, or choose an existing OpenAoK-data folder.</string>
-    <string name="launch_newer">This version of Thor AoK needs newer game data than the copy on this device. Make the OpenAoK-data folder again with this release and choose it.</string>
+    <string name="launch_newer">This version of OpenAoK needs newer game data than the copy on this device. Make the OpenAoK-data folder again with this release and choose it.</string>
     <string name="launch_ready">Game data found. Ready to play.</string>
     <string name="choose_folder">Choose data folder</string>
     <string name="play">Play</string>

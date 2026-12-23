@@ -23,13 +23,13 @@ final class ReleaseInfo {
     }
     static void firstLaunch(Activity a, Runnable onAccepted) {
         AlertDialog dialog = new AlertDialog.Builder(a)
-                .setTitle("Thor AoK · Terms and Conditions")
+                .setTitle("OpenAoK · Terms and Conditions")
                 .setMessage(R.string.release_terms)
                 .setCancelable(false)
                 .setPositiveButton("Accept", null)
                 .setNegativeButton("Decline", (d, w) -> a.finishAndRemoveTask())
                 .setNeutralButton("Credits & licenses", null).create();
-        dialog.show();
+        dialog.show(); MedievalStyle.dress(dialog);
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> credits(a));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (accept(a)) { dialog.dismiss(); onAccepted.run(); }
@@ -38,15 +38,12 @@ final class ReleaseInfo {
         });
     }
     static void credits(Activity a) {
-        new AlertDialog.Builder(a).setTitle("About Thor AoK")
-                .setMessage(R.string.release_credits)
-                .setPositiveButton("Close", null)
-                .setNeutralButton("Licenses", (d, w) -> licenses(a)).show();
+        a.startActivity(new android.content.Intent(a, CreditsActivity.class));
     }
-    private static void licenses(Activity a) {
+    static void licenses(Activity a) {
         String[] names = {"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
                 "LICENSES/LGPL-2.1.txt", "LICENSES/GPL-3.0.txt"};
-        new AlertDialog.Builder(a).setTitle("Licenses and notices")
+        MedievalStyle.show(new AlertDialog.Builder(a).setTitle("Licenses and notices")
                 .setItems(names, (d, index) -> {
                     StringBuilder text = new StringBuilder();
                     try (BufferedReader in = new BufferedReader(new InputStreamReader(
@@ -54,9 +51,9 @@ final class ReleaseInfo {
                         String line;
                         while ((line = in.readLine()) != null) text.append(line).append('\n');
                     } catch (IOException e) { text.append("Unable to read this notice."); }
-                    new AlertDialog.Builder(a).setTitle(names[index]).setMessage(text.toString())
-                            .setPositiveButton("Close", null).show();
-                }).setNegativeButton("Close", null).show();
+                    MedievalStyle.show(new AlertDialog.Builder(a).setTitle(names[index]).setMessage(text.toString())
+                            .setPositiveButton("Close", null));
+                }).setNegativeButton("Close", null));
     }
     private ReleaseInfo() {}
 }

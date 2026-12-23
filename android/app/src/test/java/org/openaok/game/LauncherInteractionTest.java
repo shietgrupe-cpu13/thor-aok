@@ -37,10 +37,10 @@ public class LauncherInteractionTest {
         View root = first.getWindow().getDecorView();
         assertEquals(View.VISIBLE, find(root,"Play").getVisibility());
         assertFalse(find(root,"Play").isEnabled());
-        View settings = find(root,"Touch and shortcut settings"); assertNotNull(settings);
+        View settings = find(root,"Touch & shortcuts"); assertNotNull(settings);
         settings.performClick();
         assertNotNull(org.robolectric.Shadows.shadowOf(first).getNextStartedActivity());
-        assertNotNull(find(root,"Convert game folder (HD or classic)"));
+        assertNotNull(find(root,"Convert game files"));
         File rules = new File(game,"assets/extracted_data/rules.json");
         assertTrue(rules.getParentFile().mkdirs());
         try (FileWriter w = new FileWriter(rules)) { w.write("{}"); }
@@ -74,10 +74,11 @@ public class LauncherInteractionTest {
     @Test public void creditsRemainAvailableAfterAcceptance() {
         ReleaseInfo.accept(RuntimeEnvironment.getApplication());
         CopyActivity activity = Robolectric.buildActivity(CopyActivity.class).setup().get();
-        View credits = find(activity.getWindow().getDecorView(), "About and credits");
+        View credits = find(activity.getWindow().getDecorView(), "Credits & licenses");
         assertNotNull(credits);
         credits.performClick();
-        assertTrue(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        Intent intent=org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity();
+        assertEquals(CreditsActivity.class.getName(),intent.getComponent().getClassName());
     }
     @Test public void conversionGateRejectsConcurrentOwners() {
         assertTrue(ConversionGate.acquire());
@@ -89,51 +90,42 @@ public class LauncherInteractionTest {
         ConversionGate.release();
     }
     @Test public void railCanCollapseAndExpand() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        ShortcutRail rail = new ShortcutRail(activity, new Intent());
-        View toggle = find(rail,"−"); assertNotNull(toggle); toggle.performClick();
-        assertNotNull(find(rail,"+")); find(rail,"+").performClick();
+        Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
+        ShortcutRail rail=new ShortcutRail(activity,new Intent());
+        rail.setWorldVisible(true);
+        View toggle=find(rail,"Keys −"); assertNotNull(toggle); toggle.performClick();
+        assertNotNull(find(rail,"Keys +")); find(rail,"Keys +").performClick();
         assertNotNull(find(rail,"Cancel / deselect"));
         find(rail,"Cancel / deselect").performClick();
     }
-    @Test public void railCanMoveToEveryScreenEdge() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        ShortcutRail rail = new ShortcutRail(activity, new Intent());
-        View grip = find(rail, "≡ Move");
-        View panel = (View) grip.getParent().getParent();
-        panel.setVisibility(View.VISIBLE);
-        int width = 1200, height = 600;
-        rail.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        rail.layout(0, 0, width, height);
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(0, 0, 0, 10, 10, 0);
-        android.view.MotionEvent move = android.view.MotionEvent.obtain(0, 10, 2, 10000, 10000, 0);
-        android.view.MotionEvent up = android.view.MotionEvent.obtain(0, 20, 1, 10000, 10000, 0);
-        grip.dispatchTouchEvent(down); grip.dispatchTouchEvent(move); grip.dispatchTouchEvent(up);
-        down.recycle(); move.recycle(); up.recycle();
-        assertEquals(width - rail.getPaddingRight(), panel.getX() + panel.getWidth(), 1);
-        assertEquals(height - rail.getPaddingBottom(), panel.getY() + panel.getHeight(), 1);
-        assertEquals(1f, activity.getSharedPreferences("rail-position", 0).getFloat("x", 0), .01f);
-        assertEquals(1f, activity.getSharedPreferences("rail-position", 0).getFloat("y", 0), .01f);
+    @Test public void railOnlyCapturesTouchesInsideItsPanel() {
+        Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
+        ShortcutRail rail=new ShortcutRail(activity,new Intent());
+        rail.setWorldVisible(true);
+        rail.measure(View.MeasureSpec.makeMeasureSpec(1200,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.EXACTLY));
+        rail.layout(0,0,1200,600);
+        View panel=rail.getChildAt(0);
+        android.view.MotionEvent outside=android.view.MotionEvent.obtain(0,0,0,10,10,0);
+        assertFalse(rail.dispatchTouchEvent(outside)); outside.recycle();
+        android.view.MotionEvent down=android.view.MotionEvent.obtain(0,0,0,
+                panel.getLeft()+5,panel.getTop()+5,0);
+        android.view.MotionEvent up=android.view.MotionEvent.obtain(0,20,1,
+                panel.getLeft()+5,panel.getTop()+5,0);
+        assertTrue(rail.dispatchTouchEvent(down)); assertTrue(rail.dispatchTouchEvent(up));
+        down.recycle(); up.recycle();
+        rail.setWorldVisible(false);
+        assertEquals(View.GONE,panel.getVisibility());
     }
-    @Test public void railKeepsPositionWhenDragIsInterruptedByLayout() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        ShortcutRail rail = new ShortcutRail(activity, new Intent());
-        View grip = find(rail, "≡ Move");
-        View panel = (View) grip.getParent().getParent();
-        panel.setVisibility(View.VISIBLE);
-        rail.measure(View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
-        rail.layout(0, 0, 1200, 600);
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(0, 0, 0, 10, 10, 0);
-        android.view.MotionEvent move = android.view.MotionEvent.obtain(0, 10, 2, 510, 110, 0);
-        android.view.MotionEvent cancel = android.view.MotionEvent.obtain(0, 20, 3, 510, 110, 0);
-        grip.dispatchTouchEvent(down); grip.dispatchTouchEvent(move);
-        float x = panel.getX(), y = panel.getY();
-        rail.layout(0, 0, 1201, 600);
-        assertEquals(x, panel.getX(), 1); assertEquals(y, panel.getY(), 1);
-        grip.dispatchTouchEvent(cancel);
-        down.recycle(); move.recycle(); cancel.recycle();
-        assertTrue(activity.getSharedPreferences("rail-position", 0).getFloat("x", 0) > 0);
+    @Test public void controlsDefaultToVisibleRailAndPersist() {
+        android.content.Context c=RuntimeEnvironment.getApplication();
+        ControlSettings.prefs(c).edit().clear().commit();
+        Intent i=new Intent(); ControlSettings.attach(c,i);
+        assertTrue(i.getBooleanExtra("rail",false));
+        ControlSettings.prefs(c).edit().putBoolean("rail",false).putInt("pan",150).commit();
+        Intent updated=new Intent(); ControlSettings.attach(c,updated);
+        assertFalse(updated.getBooleanExtra("rail",true));
+        assertEquals(150,updated.getIntExtra("pan",0));
+        ControlSettings.prefs(c).edit().clear().commit();
     }
 }

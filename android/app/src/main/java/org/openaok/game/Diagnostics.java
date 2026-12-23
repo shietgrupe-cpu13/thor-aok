@@ -33,7 +33,7 @@ final class Diagnostics {
         } catch (Exception ignored) {}
     }
     static String report(Activity a) {
-        StringBuilder s = new StringBuilder("Thor AoK diagnostics\n");
+        StringBuilder s = new StringBuilder("OpenAoK diagnostics\n");
         s.append("Version ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.GIT_SHA).append(")\n");
         s.append("Android API ").append(Build.VERSION.SDK_INT).append(", model ").append(Build.MODEL)
                 .append(", ABI ").append(Build.SUPPORTED_ABIS[0]).append("\n");
@@ -64,7 +64,7 @@ final class Diagnostics {
     }
     static void actions(Activity a) {
         String report = report(a);
-        new AlertDialog.Builder(a).setTitle("Diagnostics").setMessage("Copy or share the current diagnostic report.")
+        MedievalStyle.show(new AlertDialog.Builder(a).setTitle("Diagnostics").setMessage("Copy or share the current diagnostic report.")
                 .setPositiveButton("Share", (d, w) -> {
                     Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report);
                     a.startActivity(Intent.createChooser(i, "Share diagnostics"));
@@ -72,7 +72,7 @@ final class Diagnostics {
                     ClipboardManager c = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
                     c.setPrimaryClip(ClipData.newPlainText("Diagnostics", report));
                     Toast.makeText(a, "Diagnostics copied", Toast.LENGTH_SHORT).show();
-                }).setNeutralButton("Cancel", null).show();
+                }).setNeutralButton("Cancel", null));
     }
     private Diagnostics() {}
 }
