@@ -2,6 +2,9 @@ package org.openaok.game;
 
 /** The Play action requires both a matching marker and the engine's rules file. */
 final class LaunchPolicy {
+    static boolean convertedPackage(java.util.Set<String> names) {
+        return names.contains("manifest.txt") && names.contains("version.txt");
+    }
     static boolean playable(int installed, int required, boolean rulesPresent) {
         return rulesPresent && installed == required && installed > 0;
     }

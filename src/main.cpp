@@ -1834,7 +1834,10 @@ int main(int argc, char* argv[]) {
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     if (const char* storage = SDL_AndroidGetInternalStoragePath()) {
         const std::string run = std::string(storage) + "/game/build";
-        if (chdir(run.c_str()) != 0) SDL_Log("[App] cannot enter %s", run.c_str());
+        if (chdir(run.c_str()) != 0) {
+            SDL_Log("[App] cannot enter %s", run.c_str());
+            return 1;
+        }
     }
 #elif defined(__SWITCH__)
     // The Switch has OpenGL ES. Played with the touch screen as on a phone

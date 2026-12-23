@@ -184,6 +184,18 @@ public class CopyActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (request == kChooseHd) {
+            // A converted package can be selected in either picker.
+            try {
+                Map<String, Entry> top = children(data.getData(), DocumentsContract.getTreeDocumentId(data.getData()));
+                if (LaunchPolicy.convertedPackage(top.keySet())
+                        || (top.containsKey(kFolderName) && top.get(kFolderName).folder)) {
+                    onActivityResult(kChooseFolder, result, data);
+                    return;
+                }
+            } catch (IOException e) {
+                status.setText(e.getMessage());
+                return;
+            }
             Intent convert = new Intent(this, ConvertActivity.class).setData(data.getData())
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             if (data.getClipData() != null) convert.setClipData(data.getClipData());
@@ -404,6 +416,11 @@ public class CopyActivity extends Activity {
     private void play() {
         if (!LaunchPolicy.playable(installedVersion(), BuildConfig.DATA_VERSION,
                 new File(game(), "assets/extracted_data/rules.json").isFile())) return;
+        File runDirectory = new File(game(), "build");
+        if (!runDirectory.isDirectory() && !runDirectory.mkdirs()) {
+            status.setText("Could not create the game working directory.");
+            return;
+        }
         Intent intent = new Intent(this, GameActivity.class);
         ControlSettings.attach(this, intent);
         startActivity(intent);

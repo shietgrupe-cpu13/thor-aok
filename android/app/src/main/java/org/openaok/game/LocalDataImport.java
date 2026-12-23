@@ -47,6 +47,9 @@ final class LocalDataImport {
         if (!seen.contains("version.txt") || !seen.contains("assets/extracted_data/rules.json")
                 || !seen.contains("assets/original/Data/graphics.drs"))
             throw new IOException("Incomplete converted package.");
+        File runDirectory = new File(stage, "build");
+        if (!runDirectory.isDirectory() && !runDirectory.mkdirs())
+            throw new IOException("Could not create the game working directory.");
         Files.deleteIfExists(new File(stage,".installed").toPath());
         try (FileWriter w = new FileWriter(new File(stage,".installed"))) { w.write(Integer.toString(version)); }
         ConverterNative.check("Activating data", 100);

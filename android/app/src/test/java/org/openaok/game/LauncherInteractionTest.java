@@ -47,6 +47,7 @@ public class LauncherInteractionTest {
         CopyActivity second = Robolectric.buildActivity(CopyActivity.class).setup().get();
         View play = find(second.getWindow().getDecorView(),"Play");
         assertEquals(View.VISIBLE,play.getVisibility()); assertTrue(play.isEnabled()); play.performClick();
+        assertTrue(new File(game, "build").isDirectory());
         Intent intent = org.robolectric.Shadows.shadowOf(second).getNextStartedActivity();
         assertEquals(GameActivity.class.getName(),intent.getComponent().getClassName());
         CopyActivity.removeTree(game);

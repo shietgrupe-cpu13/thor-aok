@@ -16,6 +16,10 @@ Keep upstream commits, LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, and LICENSES/
 intact. Retain third-party notices when changing dependencies. Never commit
 commercial game data, extracted assets, signing keys, or credentials.
 
+Android release builds use the persistent signing key in GitHub Actions secrets.
+Keep the key and its password backed up securely. Never regenerate or replace
+them for routine builds. A different certificate prevents in-place updates.
+
 ## Architecture
 
 The engine is C++20 under src/. Android wraps it in an SDL activity and builds

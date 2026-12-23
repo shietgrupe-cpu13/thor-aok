@@ -82,8 +82,29 @@ jobs:
       - name: Check Android launcher and rail interactions
         working-directory: android
         run: ./gradlew testReleaseUnitTest --no-daemon --max-workers=4
-      - name: Build release APK with debug signing
+      - name: Prepare persistent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OPENAOK_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.OPENAOK_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$SIGNING_PASSWORD" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+              echo "Signing secrets unavailable for this pull request; using debug signing."
+              exit 0
+            fi
+            echo "Persistent signing secrets are required for release builds." >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openaok-release.p12"
+          echo "OPENAOK_KEYSTORE=$RUNNER_TEMP/openaok-release.p12" >> "$GITHUB_ENV"
+      - name: Build release APK
         working-directory: android
+        env:
+          OPENAOK_KEYSTORE_PASSWORD: ${{ secrets.OPENAOK_SIGNING_PASSWORD }}
+          OPENAOK_KEY_PASSWORD: ${{ secrets.OPENAOK_SIGNING_PASSWORD }}
+          OPENAOK_KEY_ALIAS: openaok
         run: |
           export OPENAOK_VERSION="next-$(git rev-parse --short=12 HEAD)"
           export OPENAOK_GIT_SHA="$(git rev-parse HEAD)"
@@ -105,6 +126,10 @@ jobs:
           python3 tools/android_metadata.py dist
       - name: Build isolated device-test APK
         working-directory: android
+        env:
+          OPENAOK_KEYSTORE_PASSWORD: ${{ secrets.OPENAOK_SIGNING_PASSWORD }}
+          OPENAOK_KEY_PASSWORD: ${{ secrets.OPENAOK_SIGNING_PASSWORD }}
+          OPENAOK_KEY_ALIAS: openaok
         run: |
           export OPENAOK_SMOKE=1
           export OPENAOK_VERSION="smoke-$(git rev-parse --short=12 HEAD)"
@@ -122,3 +147,6 @@ jobs:
           name: thor-aok-next-arm64-${{ github.event.pull_request.head.sha || github.sha }}
           path: dist/
           if-no-files-found: error
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/openaok-release.p12"

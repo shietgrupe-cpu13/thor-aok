@@ -2,6 +2,10 @@ package org.openaok.game;
 
 public class MobilePolicyTest {
     public static void main(String[] args) {
+        if (!LaunchPolicy.convertedPackage(java.util.Set.of("manifest.txt", "version.txt", "assets"))
+                || LaunchPolicy.convertedPackage(java.util.Set.of("Data", "Bin"))
+                || LaunchPolicy.convertedPackage(java.util.Set.of("manifest.txt")))
+            throw new AssertionError("Converted package detection");
         if (!LaunchPolicy.playable(4,4,true) || LaunchPolicy.playable(4,4,false)
                 || LaunchPolicy.playable(3,4,true) || LaunchPolicy.playable(0,0,true))
             throw new AssertionError("Play visibility");
