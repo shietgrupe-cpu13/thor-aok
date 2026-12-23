@@ -81,6 +81,7 @@ bool Window::Init(const Config& config) {
 }
 
 bool Window::SetGameSize(int width, int height) {
+    menu_presentation = false;
     if (frame) SDL_DestroyTexture(frame);
     frame = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                               SDL_TEXTUREACCESS_TARGET, width, height);
@@ -175,6 +176,33 @@ void Window::Present() {
     SDL_GetRendererOutputSize(renderer, &out_w, &out_h);
     SDL_Rect dest;
     Fit(out_w, out_h, dest);
+#ifdef __ANDROID__
+    // Menus use a fixed 4:3 coordinate system. Extend narrow strips of their
+    // own edge artwork into the side margins, keeping controls undistorted
+    // and their hit testing unchanged. Gameplay retains its normal viewport.
+    if (menu_presentation && dest.h > 0 && dest.x > 0) {
+        constexpr int strip = 48;
+        const int tile_w = std::max(1, static_cast<int>(std::lround(
+            static_cast<double>(strip) * dest.h / game_h)));
+        const SDL_Rect src_left{0,0,strip,game_h};
+        const SDL_Rect src_right{game_w-strip,0,strip,game_h};
+        const SDL_Rect left_clip{0,dest.y,dest.x,dest.h};
+        const SDL_Rect right_clip{dest.x+dest.w,dest.y,out_w-dest.x-dest.w,dest.h};
+        SDL_RenderSetClipRect(renderer,&left_clip);
+        for (int edge=dest.x, n=0; edge>0; edge-=tile_w, ++n) {
+            SDL_Rect tile{edge-tile_w,dest.y,tile_w,dest.h};
+            SDL_RenderCopyEx(renderer,frame,&src_left,&tile,0,nullptr,
+                             n%2==0 ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+        }
+        SDL_RenderSetClipRect(renderer,&right_clip);
+        for (int edge=dest.x+dest.w, n=0; edge<out_w; edge+=tile_w, ++n) {
+            SDL_Rect tile{edge,dest.y,tile_w,dest.h};
+            SDL_RenderCopyEx(renderer,frame,&src_right,&tile,0,nullptr,
+                             n%2==0 ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+        }
+        SDL_RenderSetClipRect(renderer,nullptr);
+    }
+#endif
     // A whole-number scale is drawn nearest-neighbour, keeping every pixel
     // square and sharp; any other scale is filtered.
     const bool whole = dest.w % game_w == 0 && dest.h % game_h == 0;

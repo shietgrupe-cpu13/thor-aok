@@ -47,6 +47,9 @@ public:
 
     // Changes the game's screen size while running: the options screen.
     bool SetGameSize(int width, int height);
+    // Menu art stays at its original aspect ratio. Android can extend its
+    // outer artwork into unused screen space.
+    void MenuPresentation(bool enabled) { menu_presentation = enabled; }
     // Whether the frame fills the desktop rather than a window of its size.
     bool Fullscreen() const;
     // A widescreen frame's width for `height` rows: the screen's own aspect
@@ -97,6 +100,7 @@ private:
     SDL_Window*   window   = nullptr;
     SDL_Renderer* renderer = nullptr;
     SDL_Texture*  frame    = nullptr;
+    bool menu_presentation = false;
     int game_w = 1024;
     int game_h = 768;
     bool held_mouse = false;

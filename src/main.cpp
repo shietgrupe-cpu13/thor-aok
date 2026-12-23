@@ -877,6 +877,7 @@ void HoldFrame(std::chrono::high_resolution_clock::time_point started) {
 // The menus, at 800x600, until they ask for something.
 Screens::Request RunMenus(HAL::Window& window, const Launch& launch) {
     window.SetGameSize(Screens::kMenuWidth, Screens::kMenuHeight);
+    window.MenuPresentation(true);
     SDL_Renderer* sdl_r = window.GetSDLRenderer();
     int frames_left = launch.screenshot_after_frames;
     Audio::Music::Menus();
@@ -953,6 +954,7 @@ struct Play {
 // instead (or once --screenshot has written its image).
 bool RunScreen(HAL::Window& window, const Launch& launch) {
     window.SetGameSize(Screens::kMenuWidth, Screens::kMenuHeight);
+    window.MenuPresentation(true);
     SDL_Renderer* sdl_r = window.GetSDLRenderer();
     int frames_left = launch.screenshot_after_frames;
     while (true) {
@@ -1015,6 +1017,7 @@ bool RunSlides(HAL::Window& window, const Screens::Slides::Show& show, const Lau
     const bool capture = capture_at >= 0;
     SDL_Renderer* sdl_r = window.GetSDLRenderer();
     window.SetGameSize(Screens::kMenuWidth, Screens::kMenuHeight);
+    window.MenuPresentation(true);
     const bool sound = !launch.mute && launch.screenshot_path.empty();
     if (!Slides::Start(show, sound, sdl_r)) return true;
     std::cout << "[App] Slides " << show.name << std::endl;

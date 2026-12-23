@@ -56,6 +56,15 @@ public class SettingsActivity extends Activity {
             });
             list.addView(c);
         }
+        LinearLayout sides=new LinearLayout(this);
+        for (String side : new String[]{"Left","Right"}) {
+            Button place=new Button(this); place.setText("Place " + side.toLowerCase(java.util.Locale.ROOT));
+            MedievalStyle.button(place,false);
+            place.setOnClickListener(v -> getSharedPreferences("rail-position",0).edit()
+                    .putFloat("positionX",side.equals("Left") ? 0f : 1f).apply());
+            sides.addView(place,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        list.addView(sides);
         Button resetPosition=new Button(this); resetPosition.setText("Reset rail position");
         MedievalStyle.button(resetPosition,false);
         resetPosition.setOnClickListener(v -> getSharedPreferences("rail-position",0).edit()
