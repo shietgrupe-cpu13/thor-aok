@@ -159,31 +159,68 @@ void Think(entt::registry& registry, Physics::Grid& grid, Brains& table, Brain& 
 
 } // namespace
 
-// Player-supplied scenario AI scripts live beside the converted archives.
-// Resolve only a filename within that directory, never a path from a scenario.
-bool ReadLooseAi(const std::string& name, std::string& text) {
-    std::string normal = name;
-    std::replace(normal.begin(), normal.end(), '\\', '/');
-    const std::string stem = Lower(std::filesystem::path(normal).stem().string());
-    if (stem.empty() || stem == "." || stem == "..") return false;
-    const std::filesystem::path root = "../assets/original/AI";
-    std::error_code error;
-    if (!std::filesystem::is_directory(root, error)) return false;
-    std::vector<std::filesystem::path> matches;
-    for (std::filesystem::directory_iterator it(root, error), end; !error && it != end; it.increment(error)) {
-        if (!it->is_regular_file(error)) continue;
-        const auto& path = it->path();
-        const std::string ext = Lower(path.extension().string());
-        if ((ext == ".per" || ext == ".ai") && Lower(path.stem().string()) == stem)
-            matches.push_back(path);
+// Resolve user-supplied AI files only within the imported AI directory.
+// Build the index once per script load, including the HD subdirectories.
+class LooseAiFiles {
+public:
+    LooseAiFiles() {
+        std::error_code error;
+        for (std::filesystem::recursive_directory_iterator it(root, error), end;
+             !error && it != end; it.increment(error)) {
+            if (!it->is_regular_file(error)) continue;
+            const std::string ext = Lower(it->path().extension().string());
+            if (ext == ".per" || ext == ".per2" || ext == ".ai") files.push_back(it->path());
+        }
+        std::sort(files.begin(), files.end(), [&](const auto& a, const auto& b) {
+            const auto ar = a.lexically_relative(root);
+            const auto br = b.lexically_relative(root);
+            const auto ad = std::distance(ar.begin(), ar.end());
+            const auto bd = std::distance(br.begin(), br.end());
+            if (ad != bd) return ad < bd;
+            if (ar.parent_path() == br.parent_path() && ar.stem() == br.stem()) {
+                return Priority(ar) < Priority(br);
+            }
+            return Lower(ar.generic_string()) < Lower(br.generic_string());
+        });
     }
-    if (matches.empty()) return false;
-    std::sort(matches.begin(), matches.end());
-    std::ifstream input(matches.front(), std::ios::binary);
-    if (!input) return false;
-    text.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
-    return !text.empty();
-}
+
+    bool Read(const std::string& name, std::string& text) const {
+        std::string normal = name;
+        std::replace(normal.begin(), normal.end(), '\\', '/');
+        std::filesystem::path requested(normal);
+        if (requested.is_absolute()) return false;
+        for (const auto& part : requested) if (part == "..") return false;
+        const std::string ext = Lower(requested.extension().string());
+        if (ext == ".per" || ext == ".per2" || ext == ".ai") requested.replace_extension();
+        const std::string key = Lower(requested.lexically_normal().generic_string());
+        const std::string stem = Lower(requested.filename().string());
+        if (stem.empty() || stem == ".") return false;
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const auto& file : files) {
+                auto relative = file.lexically_relative(root);
+                relative.replace_extension();
+                const std::string candidate = pass == 0 ? Lower(relative.generic_string())
+                                                       : Lower(relative.filename().string());
+                if (candidate != (pass == 0 ? key : stem)) continue;
+                std::ifstream input(file, std::ios::binary);
+                if (!input) continue;
+                std::string contents{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+                if (contents.empty()) continue;
+                text = std::move(contents);
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    static int Priority(const std::filesystem::path& file) {
+        const auto ext = Lower(file.extension().string());
+        return ext == ".per2" ? 0 : ext == ".per" ? 1 : 2;
+    }
+    const std::filesystem::path root = "../assets/original/AI";
+    std::vector<std::filesystem::path> files;
+};
 
 uint32_t FileId(const std::string& name) {
     const std::string want = Lower(name);
@@ -241,13 +278,14 @@ std::vector<std::string> Symbols(const Core::GameSetup& setup, Core::PlayerId se
 
 Script::Program Load(const Core::GameSetup& setup, Core::PlayerId seat, Core::Random& rng,
                      const std::function<bool(uint32_t, std::string&)>& read) {
+    const LooseAiFiles loose;
     Script::Environment env;
     env.symbols = Symbols(setup, seat);
     env.constants = {{"my-player-number", seat}, {"my-civ", setup.players[seat].civ}};
     ScalePopulation(setup, env);
     env.read = [&](const std::string& name, std::string& text) {
         const uint32_t id = FileId(name);
-        return (id != 0 && read(id, text)) || ReadLooseAi(name, text);
+        return (id != 0 && read(id, text)) || loose.Read(name, text);
     };
     env.percent = [&]() { return static_cast<int>(rng.NextInt(100)); };
     return Script::Compile("randomgame", env);
@@ -257,6 +295,7 @@ void UseScenario(entt::registry& registry, const Core::GameSetup& setup) {
     Brains* table = registry.ctx().find<Brains>();
     const Scenario::File* file = registry.ctx().find<Scenario::File>();
     if (table == nullptr || file == nullptr) return;
+    const LooseAiFiles loose;
     for (Brain& brain : table->brains) {
         const std::string& script = file->players[brain.player].ai_script;
         if (script.empty()) continue;
@@ -273,7 +312,7 @@ void UseScenario(entt::registry& registry, const Core::GameSetup& setup) {
             }
             const uint32_t id = FileId(name);
             return (id != 0 && HAL::GraphicCache::Get().ReadGameDataText(id, text)) ||
-                   ReadLooseAi(name, text);
+                   loose.Read(name, text);
         };
         env.percent = [&]() { return static_cast<int>(brain.rng.NextInt(100)); };
         brain.program = Script::Compile(kScenarioScript, env);
