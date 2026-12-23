@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 
 final class ShortcutRail extends FrameLayout {
@@ -17,8 +18,9 @@ final class ShortcutRail extends FrameLayout {
     private int size;
     private boolean collapsed;
     private LinearLayout panel;
+    private ScrollView shortcutScroll;
     private float fx, fy;
-    private boolean active, blocked;
+    private boolean active, blocked, dragging;
     private final Runnable poll = new Runnable() {
         public void run() {
             boolean now = false;
@@ -56,6 +58,7 @@ final class ShortcutRail extends FrameLayout {
     }
     private void rebuild() {
         removeAllViews();
+        shortcutScroll = null;
         panel = new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(background()); panel.setAlpha(opacity / 100f);
         addView(panel, new FrameLayout.LayoutParams(scaled(collapsed ? 68 : 108), LayoutParams.WRAP_CONTENT));
@@ -67,28 +70,40 @@ final class ShortcutRail extends FrameLayout {
             float x, y, px, py;
             public boolean onTouch(View v, MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    dragging = true;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
                     x = e.getRawX(); y = e.getRawY(); px = panel.getX(); py = panel.getY(); return true;
                 }
                 if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
                     move(px + e.getRawX()-x, py + e.getRawY()-y); return true;
                 }
-                if (e.getActionMasked() == MotionEvent.ACTION_UP) { savePosition(); return true; }
+                if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    dragging = false;
+                    savePosition();
+                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                    return true;
+                }
                 return true;
             }
         });
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            // Keep the small drag handle usable at the Android back-gesture edges.
+            grip.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                    v.setSystemGestureExclusionRects(java.util.Collections.singletonList(
+                            new android.graphics.Rect(0, 0, r-l, b-t))));
+        }
         TextView toggle = text(collapsed ? "+" : "−"); toggle.setContentDescription("Collapse or expand shortcuts");
         toggle.setTextColor(MobileStyle.GOLD); styleKey(toggle);
         head.addView(toggle, new LinearLayout.LayoutParams(scaled(28), scaled(32)));
         toggle.setOnClickListener(v -> { collapsed = !collapsed; savePosition(); rebuild(); });
         if (!collapsed) {
             ScrollView scroll = new ScrollView(activity);
+            shortcutScroll = scroll;
             scroll.setVerticalScrollBarEnabled(true);
             scroll.setScrollbarFadingEnabled(false);
             int room = getHeight() > 0 ? getHeight()-getPaddingTop()-getPaddingBottom() : dp(240);
             int count = Integer.bitCount(keys & ((1 << ControlSettings.SHORTCUTS.length)-1));
-            int rowHeight = scaled(30) + dp(4);
-            int height = Math.max(0, Math.min(rowHeight * Math.min(count, 4),
-                    room - scaled(32) - scaled(24)));
+            int height = scrollHeight(room, count);
             panel.addView(scroll, new LinearLayout.LayoutParams(-1, height));
             LinearLayout list = new LinearLayout(activity); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);
             for (int n=0; n<ControlSettings.SHORTCUTS.length; n++) {
@@ -128,13 +143,19 @@ final class ShortcutRail extends FrameLayout {
         panel.setVisibility(active ? VISIBLE : GONE);
         requestLayout();
     }
+    private int scrollHeight(int room, int count) {
+        return Math.max(0, Math.min((scaled(30) + dp(4)) * Math.min(count, 4),
+                room - scaled(32) - scaled(24)));
+    }
     private static float fraction(float n) { return Float.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0; }
     private int travelX() { return Math.max(0, getWidth()-getPaddingLeft()-getPaddingRight()-panel.getWidth()); }
     private int travelY() { return Math.max(0, getHeight()-getPaddingTop()-getPaddingBottom()-panel.getHeight()); }
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (panel != null && panel.getVisibility() == VISIBLE)
-            move(getPaddingLeft() + fx * travelX(), getPaddingTop() + fy * travelY());
+        if (panel != null && panel.getVisibility() == VISIBLE) {
+            if (dragging) move(panel.getX(), panel.getY());
+            else move(getPaddingLeft() + fx * travelX(), getPaddingTop() + fy * travelY());
+        }
     }
     private void move(float x, float y) {
         int left=getPaddingLeft(), top=getPaddingTop();
@@ -160,7 +181,13 @@ final class ShortcutRail extends FrameLayout {
         return super.dispatchTouchEvent(e);
     }
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w,h,oldw,oldh); if (panel != null && (w != oldw || h != oldh)) post(this::rebuild);
+        super.onSizeChanged(w,h,oldw,oldh);
+        if (shortcutScroll != null && h != oldh) {
+            int count = Integer.bitCount(keys & ((1 << ControlSettings.SHORTCUTS.length)-1));
+            ViewGroup.LayoutParams p = shortcutScroll.getLayoutParams();
+            p.height = scrollHeight(h-getPaddingTop()-getPaddingBottom(), count);
+            shortcutScroll.setLayoutParams(p);
+        }
     }
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(poll); }
     @Override protected void onDetachedFromWindow() { removeCallbacks(poll); super.onDetachedFromWindow(); }

@@ -116,4 +116,24 @@ public class LauncherInteractionTest {
         assertEquals(1f, activity.getSharedPreferences("rail-position", 0).getFloat("x", 0), .01f);
         assertEquals(1f, activity.getSharedPreferences("rail-position", 0).getFloat("y", 0), .01f);
     }
+    @Test public void railKeepsPositionWhenDragIsInterruptedByLayout() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ShortcutRail rail = new ShortcutRail(activity, new Intent());
+        View grip = find(rail, "≡ Move");
+        View panel = (View) grip.getParent().getParent();
+        panel.setVisibility(View.VISIBLE);
+        rail.measure(View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
+        rail.layout(0, 0, 1200, 600);
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(0, 0, 0, 10, 10, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(0, 10, 2, 510, 110, 0);
+        android.view.MotionEvent cancel = android.view.MotionEvent.obtain(0, 20, 3, 510, 110, 0);
+        grip.dispatchTouchEvent(down); grip.dispatchTouchEvent(move);
+        float x = panel.getX(), y = panel.getY();
+        rail.layout(0, 0, 1201, 600);
+        assertEquals(x, panel.getX(), 1); assertEquals(y, panel.getY(), 1);
+        grip.dispatchTouchEvent(cancel);
+        down.recycle(); move.recycle(); cancel.recycle();
+        assertTrue(activity.getSharedPreferences("rail-position", 0).getFloat("x", 0) > 0);
+    }
 }
