@@ -14,6 +14,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.ScrollView;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -43,6 +44,8 @@ import java.util.zip.CRC32;
  */
 public class CopyActivity extends Activity {
     private static final int kChooseFolder = 1;
+    private static final int kChooseHd = 2;
+    private boolean importing;
     // The name android/package.py gives the folder, looked for inside the one
     // chosen if that is not it.
     private static final String kFolderName = "OpenAoK-data";
@@ -58,19 +61,22 @@ public class CopyActivity extends Activity {
         super.onCreate(saved);
         Diagnostics.stage(this, "Launcher opened");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        recoverImport();
         final int installed = installedVersion();
         build();
-        Immersive.apply(this);
+        Immersive.safeWindow(this);
         if (installed == BuildConfig.DATA_VERSION) {
             // Thor AoK's start screen: play, or choose a new data folder.
             play.setText(getString(R.string.play));
             show(getString(R.string.launch_ready), true);
         } else if (installed > 0) {
-            show(getString(R.string.launch_newer), true);
+            show(getString(R.string.launch_newer), false);
         } else {
             show(getString(R.string.launch_need), false);
         }
     }
+
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
     private File game() {
         return new File(getFilesDir(), "game");
@@ -83,6 +89,7 @@ public class CopyActivity extends Activity {
     // The version of the data copied in, or 0 when there is none.
     private int installedVersion() {
         try {
+            if (!new File(game(), "assets/extracted_data/rules.json").isFile()) return 0;
             return Integer.parseInt(new String(Files.readAllBytes(marker().toPath()), StandardCharsets.UTF_8).trim());
         } catch (IOException | NumberFormatException e) {
             return 0;
@@ -94,7 +101,16 @@ public class CopyActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
         layout.setBackgroundColor(Color.BLACK);
-        layout.setPadding(96, 0, 96, 0);
+        int pad = dp(20);
+        layout.setPadding(pad, pad, pad, pad);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(layout);
+        scroll.setOnApplyWindowInsetsListener((v, in) -> {
+            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
+                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            return in.consumeSystemWindowInsets();
+        });
         status = new TextView(this);
         status.setTextColor(Color.rgb(230, 200, 120));
         status.setTextSize(18);
@@ -106,10 +122,14 @@ public class CopyActivity extends Activity {
         choose.setText(getString(R.string.choose_folder));
         choose.setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            startActivityForResult(pick, kChooseFolder);
+            try { startActivityForResult(pick, kChooseFolder); }
+            catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }
         });
         play = new Button(this);
-        play.setText(getString(R.string.play_anyway));
+        play.setText(getString(R.string.play));
+        play.setTextSize(24);
+        play.setMinWidth(dp(250));
+        play.setMinHeight(dp(56));
         play.setOnClickListener(v -> play());
         TextView title = new TextView(this);
         title.setText("THOR AoK");
@@ -123,22 +143,32 @@ public class CopyActivity extends Activity {
         layout.addView(bar, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setGravity(Gravity.CENTER);
-        buttons.addView(choose);
         buttons.addView(play);
+        buttons.addView(choose);
         layout.addView(buttons);
         Button diagnostics = new Button(this);
         diagnostics.setText("Copy or share diagnostics");
         diagnostics.setOnClickListener(v -> Diagnostics.actions(this));
+        Button convert = new Button(this);
+        convert.setText("Convert Age of Empires II HD folder");
+        convert.setOnClickListener(v -> {
+            try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), kChooseHd); }
+            catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }
+        });
+        layout.addView(convert);
+        Button settings = new Button(this);
+        settings.setText("Touch and shortcut settings");
+        settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        layout.addView(settings);
         layout.addView(diagnostics);
-        setContentView(layout);
-        layout.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        setContentView(scroll);
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) Immersive.apply(this);
+        if (focus) Immersive.safeWindow(this);
     }
 
     // The words, and the buttons beneath them; `playable` offers to play with
@@ -153,7 +183,16 @@ public class CopyActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != kChooseFolder || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == kChooseHd) {
+            Intent convert = new Intent(this, ConvertActivity.class).setData(data.getData())
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (data.getClipData() != null) convert.setClipData(data.getClipData());
+            startActivity(convert);
+            return;
+        }
+        if (request != kChooseFolder || importing) return;
+        importing = true;
         final Uri tree = data.getData();
         Diagnostics.stage(this, "Import started");
         choose.setVisibility(View.GONE);
@@ -165,11 +204,11 @@ public class CopyActivity extends Activity {
             try {
                 install(tree);
                 Diagnostics.stage(this, "Import completed");
-                runOnUiThread(this::play);
-            } catch (IOException e) {
+                runOnUiThread(() -> { importing = false; show(getString(R.string.launch_ready), true); });
+            } catch (IOException | RuntimeException e) {
                 Diagnostics.stage(this, "Import failed");
-                final boolean playable = installedVersion() > 0;
-                runOnUiThread(() -> show(e.getMessage(), playable));
+                final boolean playable = installedVersion() == BuildConfig.DATA_VERSION;
+                runOnUiThread(() -> { importing = false; show(e.getMessage(), playable); });
             }
         }).start();
     }
@@ -259,12 +298,18 @@ public class CopyActivity extends Activity {
         for (String line : lines(tree, files.get("manifest.txt"))) {
             String[] parts = line.split(" ", 3);
             if (parts.length != 3) continue;
+            if (!LaunchPolicy.safePath(parts[2])) throw new IOException("Invalid manifest path.");
             wanted.add(parts);
             total += Long.parseLong(parts[1]);
         }
 
-        File game = game();
-        marker().delete();
+        // Import into a separate directory. Existing game files and saves remain
+        // untouched until every requested file has passed its checksum.
+        File game = new File(getFilesDir(), "game-import");
+        File backup = new File(getFilesDir(), "game-backup");
+        removeTree(game);
+        if (!game.mkdirs()) throw new IOException("Could not create the import folder.");
+        if (game().exists()) copyTree(game(), game);
         new File(game, "build").mkdirs();
         byte[] buffer = new byte[1 << 20];
         long done = 0;
@@ -273,6 +318,9 @@ public class CopyActivity extends Activity {
             String id = files.get(item[2]);
             if (id == null) throw new IOException("The folder is missing " + item[2] + ": copy it to the phone again.");
             File out = new File(game, item[2]);
+            if (!out.getCanonicalPath().startsWith(game.getCanonicalPath() + File.separator))
+                throw new IOException("Invalid path in data manifest.");
+            if (out.exists() && !out.delete()) throw new IOException("Could not replace staged file.");
             File parent = out.getParentFile();
             if (parent != null) parent.mkdirs();
             CRC32 crc = new CRC32();
@@ -299,13 +347,60 @@ public class CopyActivity extends Activity {
                 throw new IOException(item[2] + " in the folder is damaged: copy the folder to the phone again.");
             }
         }
-        try (FileWriter w = new FileWriter(marker())) {
+        Files.deleteIfExists(new File(game, ".installed").toPath());
+        try (FileWriter w = new FileWriter(new File(game, ".installed"))) {
             w.write(Integer.toString(BuildConfig.DATA_VERSION));
+        }
+        if (!new File(game, "assets/extracted_data/rules.json").isFile())
+            throw new IOException("The imported data is missing rules.json.");
+        removeTree(backup);
+        if (game().exists() && !game().renameTo(backup))
+            throw new IOException("Could not preserve the existing game folder.");
+        if (!game.renameTo(game())) {
+            if (backup.exists()) backup.renameTo(game());
+            throw new IOException("Could not activate the imported data.");
+        }
+        removeTree(backup);
+    }
+
+    private void recoverImport() {
+        File backup = new File(getFilesDir(), "game-backup");
+        if (!game().exists() && backup.exists()) backup.renameTo(game());
+    }
+
+    static void removeTree(File f) {
+        if (Files.isSymbolicLink(f.toPath())) { f.delete(); return; }
+        File[] children = f.listFiles();
+        if (children != null) for (File child : children) removeTree(child);
+        f.delete();
+    }
+
+    static void copyTree(File from, File to) throws IOException {
+        if (Files.isSymbolicLink(from.toPath())) throw new IOException("Unexpected symbolic link in game data.");
+        if (from.isDirectory()) {
+            if (!to.isDirectory() && !to.mkdirs()) throw new IOException("Could not preserve game data.");
+            File[] children = from.listFiles();
+            if (children == null) throw new IOException("Could not read existing game data.");
+            for (File child : children) copyTree(child, new File(to, child.getName()));
+        } else {
+            try { Files.createLink(to.toPath(), from.toPath()); }
+            catch (IOException | UnsupportedOperationException e) {
+                Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (status != null && !importing && installedVersion() == BuildConfig.DATA_VERSION)
+            show(getString(R.string.launch_ready), true);
+    }
+
     private void play() {
-        startActivity(new Intent(this, GameActivity.class));
-        finish();
+        if (!LaunchPolicy.playable(installedVersion(), BuildConfig.DATA_VERSION,
+                new File(game(), "assets/extracted_data/rules.json").isFile())) return;
+        Intent intent = new Intent(this, GameActivity.class);
+        ControlSettings.attach(this, intent);
+        startActivity(intent);
     }
 }

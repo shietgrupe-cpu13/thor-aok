@@ -2,6 +2,9 @@
 // org/libsdl/app, from SDL 2.32.10's android-project), a small launcher that
 // copies the game's data out of the APK on first run, and the engine's
 // unchanged sources built as libmain.so with CMake (app/jni).
+plugins {
+    id 'com.chaquo.python' version '17.2.0' apply false
+}
 buildscript {
     repositories {
         google()

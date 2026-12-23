@@ -1333,6 +1333,7 @@ GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSe
         ~TouchWorldLifetime() { HAL::Touch::SetWorld(false); }
     } touch_world_lifetime;
     while (running) {
+        Thor::SetWorldActive(GameDialogs::Current() == GameDialogs::Dialog::None);
         HAL::Touch::SetWorld(GameDialogs::Current() == GameDialogs::Dialog::None && !Thor::Dual());
         auto now = std::chrono::high_resolution_clock::now();
         auto frame_time = std::chrono::duration_cast<Micros>(now - prev_time);

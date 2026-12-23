@@ -19,7 +19,8 @@ def main():
             name for name in apk.namelist()
             if re.fullmatch(r"lib/[^/]+/[^/]+\.so", name)
         ]
-        required = {"lib/arm64-v8a/libmain.so", "lib/arm64-v8a/libSDL2.so"}
+        required = {"lib/arm64-v8a/libmain.so", "lib/arm64-v8a/libSDL2.so",
+                    "lib/arm64-v8a/libconverter.so", "lib/arm64-v8a/libpython3.13.so"}
         missing = required.difference(libraries)
         if missing:
             raise SystemExit(f"Missing native libraries: {sorted(missing)}")

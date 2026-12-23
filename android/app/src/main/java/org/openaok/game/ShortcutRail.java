@@ -1,0 +1,125 @@
+package org.openaok.game;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.*;
+
+final class ShortcutRail extends FrameLayout {
+    private final Activity activity;
+    private final SharedPreferences position;
+    private final int keys, opacity;
+    private int size;
+    private boolean collapsed;
+    private LinearLayout panel;
+    private float fx, fy;
+    private boolean active;
+    private final Runnable poll = new Runnable() {
+        public void run() {
+            boolean now = false;
+            try { now = ThorBridge.worldActive(); } catch (UnsatisfiedLinkError ignored) {}
+            if (now != active) { active = now; panel.setVisibility(now ? VISIBLE : GONE); }
+            postDelayed(this, 250);
+        }
+    };
+    ShortcutRail(Activity a, Intent i) {
+        super(a); activity = a;
+        position = a.getSharedPreferences("rail-position", 0);
+        keys = i.getIntExtra("keys", ControlSettings.DEFAULT_KEYS);
+        opacity = Math.max(30, Math.min(100, i.getIntExtra("opacity", 85)));
+        size = Math.max(75, Math.min(150, position.getInt("size", i.getIntExtra("size", 100))));
+        fx = position.getFloat("x", 0); fy = position.getFloat("y", .25f);
+        collapsed = position.getBoolean("collapsed", false);
+        setFocusable(false); rebuild();
+    }
+    private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private int scaled(float n) { return dp(n * size / 100f); }
+    private GradientDrawable background() {
+        GradientDrawable b = new GradientDrawable(); b.setColor(0xff252525); b.setCornerRadius(dp(6)); return b;
+    }
+    private TextView text(String s) {
+        TextView t = new TextView(activity); t.setText(s); t.setTextColor(Color.WHITE);
+        t.setGravity(Gravity.CENTER); t.setTextSize(13 * size / 100f); return t;
+    }
+    private void rebuild() {
+        removeAllViews();
+        panel = new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(background()); panel.setAlpha(opacity / 100f);
+        addView(panel, new FrameLayout.LayoutParams(scaled(collapsed ? 76 : 132), LayoutParams.WRAP_CONTENT));
+        LinearLayout head = new LinearLayout(activity); panel.addView(head);
+        TextView grip = text("Move"); grip.setContentDescription("Drag shortcut rail");
+        head.addView(grip, new LinearLayout.LayoutParams(0, scaled(40), 1));
+        grip.setOnTouchListener(new OnTouchListener() {
+            float x, y, px, py;
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    x = e.getRawX(); y = e.getRawY(); px = panel.getX(); py = panel.getY(); return true;
+                }
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    move(px + e.getRawX()-x, py + e.getRawY()-y); return true;
+                }
+                if (e.getActionMasked() == MotionEvent.ACTION_UP) { savePosition(); return true; }
+                return true;
+            }
+        });
+        TextView toggle = text(collapsed ? "+" : "−"); toggle.setContentDescription("Collapse or expand shortcuts");
+        head.addView(toggle, new LinearLayout.LayoutParams(scaled(32), scaled(40)));
+        toggle.setOnClickListener(v -> { collapsed = !collapsed; savePosition(); rebuild(); });
+        if (!collapsed) {
+            ScrollView scroll = new ScrollView(activity);
+            int room = getHeight() > 0 ? getHeight() : dp(350);
+            int count = Integer.bitCount(keys & ((1 << ControlSettings.SHORTCUTS.length)-1));
+            int height = Math.max(scaled(38), Math.min(scaled(38)*count, room-scaled(84)));
+            panel.addView(scroll, new LinearLayout.LayoutParams(-1, height));
+            LinearLayout list = new LinearLayout(activity); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);
+            for (int n=0; n<ControlSettings.SHORTCUTS.length; n++) {
+                if ((keys & (1 << n)) == 0) continue;
+                final int key = n;
+                TextView button = text(ControlSettings.SHORTCUTS[n]);
+                list.addView(button, new LinearLayout.LayoutParams(-1, scaled(38)));
+                button.setOnClickListener(v -> invoke(key, false));
+                if (n >= 8) {
+                    button.setContentDescription(ControlSettings.SHORTCUTS[n] + ", hold to assign");
+                    button.setOnLongClickListener(v -> { invoke(key, true); return true; });
+                }
+            }
+            TextView resize = text("Resize ↕"); panel.addView(resize, new LinearLayout.LayoutParams(-1, scaled(32)));
+            resize.setOnTouchListener(new OnTouchListener() {
+                float start; int original;
+                public boolean onTouch(View v, MotionEvent e) {
+                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { start=e.getRawY(); original=size; return true; }
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                        size = Math.max(75, Math.min(150, original + Math.round((e.getRawY()-start) / getResources().getDisplayMetrics().density)));
+                        position.edit().putInt("size", size).apply(); rebuild(); return true;
+                    }
+                    return true;
+                }
+            });
+        }
+        panel.setVisibility(active ? VISIBLE : GONE);
+        panel.post(() -> move(fx * Math.max(0, getWidth()-panel.getWidth()), fy * Math.max(0, getHeight()-panel.getHeight())));
+    }
+    private void move(float x, float y) {
+        panel.setX(Math.max(0, Math.min(x, Math.max(0, getWidth()-panel.getWidth()))));
+        panel.setY(Math.max(0, Math.min(y, Math.max(0, getHeight()-panel.getHeight()))));
+    }
+    private void savePosition() {
+        fx = panel.getX()/Math.max(1, getWidth()-panel.getWidth());
+        fy = panel.getY()/Math.max(1, getHeight()-panel.getHeight());
+        position.edit().putFloat("x", fx).putFloat("y", fy).putBoolean("collapsed", collapsed).apply();
+    }
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w,h,oldw,oldh); if (panel != null && (w != oldw || h != oldh)) post(this::rebuild);
+    }
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(poll); }
+    @Override protected void onDetachedFromWindow() { removeCallbacks(poll); super.onDetachedFromWindow(); }
+    static void invoke(int key, boolean assign) {
+        int[] cmd = ShortcutSpec.command(key, assign);
+        if (cmd != null) ThorBridge.push(cmd[0], cmd[1], cmd[2]);
+    }
+}

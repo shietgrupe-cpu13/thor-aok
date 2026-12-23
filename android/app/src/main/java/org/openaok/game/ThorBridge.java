@@ -25,6 +25,7 @@ final class ThorBridge {
     static final int CMD_GO_TO = 12;       // a = go-to entry
     static final int CMD_GROUP_SELECT = 13, CMD_GROUP_ASSIGN = 14;   // a = group 1..4
     static final int CMD_SPEED = 15;       // a = 1 faster, -1 slower
+    static final int CMD_CANCEL = 17;
     static final int CMD_GAME = 16;        // a = GAME_*
     static final int GAME_NOTIFICATION = 0, GAME_TO_SELECTED = 1, GAME_FLARE = 2, GAME_MAP_NORMAL = 3,
             GAME_MAP_COMBAT = 4, GAME_MAP_ECONOMIC = 5, GAME_STATISTICS = 6, GAME_CLOCK = 7;
@@ -43,6 +44,7 @@ final class ThorBridge {
 
     static native void setDualScreen(boolean on);
     static native String diagnostics();
+    static native boolean worldActive();
     static native void pushCommand(int type, int a, int b);
     static native int snapshot(int[] out);
     static native int minimap(int[] out);

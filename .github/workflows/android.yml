@@ -2,7 +2,7 @@ name: Android ARM64
 
 on:
   push:
-    branches: [main]
+    branches: [main, mobile/next-build]
   pull_request:
   workflow_dispatch:
 
@@ -20,6 +20,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check converter terrain parity
+        run: |
+          python -m pip install numpy pillow
+          python tools/tests/test_mobile_converter.py
+      - name: Check launcher and shortcut policies
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mobile-java"
+          j=android/app/src/main/java/org/openaok/game
+          javac -d "$RUNNER_TEMP/mobile-java" "$j/LaunchPolicy.java" "$j/ThorBridge.java" "$j/ShortcutSpec.java" tools/tests/mobile_java/MobilePolicyTest.java
+          java -cp "$RUNNER_TEMP/mobile-java" org.openaok.game.MobilePolicyTest
       - name: Check touch gestures
         run: |
           set -euo pipefail
@@ -45,6 +59,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;35.0.0 ndk;28.2.13676358 cmake;3.31.6'

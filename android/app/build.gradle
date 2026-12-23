@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'com.chaquo.python'
 }
 
 // The game's data is not in the APK: the player makes it from their own CD
@@ -84,3 +85,18 @@ android {
         checkReleaseBuilds false
     }
 }
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip { install "Pillow" }
+    }
+}
+
+// Package only the upstream converter scripts. Game data is never an input.
+def converterScripts = tasks.register("converterScripts", Sync) {
+    from(new File(repoRoot, "tools/data")) { include "*.py" }
+    into(layout.buildDirectory.dir("generated/converterAssets/converter"))
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/converterAssets"))
+tasks.named("preBuild").configure { dependsOn(converterScripts) }

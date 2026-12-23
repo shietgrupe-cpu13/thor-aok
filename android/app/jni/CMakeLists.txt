@@ -50,3 +50,12 @@ if(IPO_SUPPORTED)
 else()
     message(STATUS "LTO disabled: ${IPO_ERROR}")
 endif()
+
+# The converter embeds the same DAT reader used by the desktop tools.
+set(GUTILS_TOOLS OFF CACHE BOOL "" FORCE)
+set(GUTILS_TEST OFF CACHE BOOL "" FORCE)
+set(GUTILS_STATIC ON CACHE BOOL "" FORCE)
+add_subdirectory(${REPO}/third_party/genieutils genieutils-converter EXCLUDE_FROM_ALL)
+add_library(converter SHARED converter.cpp converter_dump.cpp)
+target_include_directories(converter PRIVATE ${REPO}/third_party/genieutils/include)
+target_link_libraries(converter PRIVATE genieutils z log)

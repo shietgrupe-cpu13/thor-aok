@@ -1341,7 +1341,26 @@ int InputManager::SelectionLimit() {
     return Core::Profile::Current().no_selection_limit ? std::numeric_limits<int>::max() : kOriginalSelectionLimit;
 }
 
+void InputManager::CancelOrDeselect(ECS::Simulation& sim) {
+    CancelTouchDrag();
+    if (placing_building || pending_order != PendingOrder::None) {
+        placing_building = false;
+        pending_order = PendingOrder::None;
+        return;
+    }
+    auto view = sim.GetRegistry().view<ECS::Components::Selectable>();
+    for (auto e : view) view.get<ECS::Components::Selectable>(e).is_selected = false;
+}
+
 void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Rendering::Renderer& renderer) {
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.which == HAL::Touch::kWorldCancel) {
+        CancelOrDeselect(sim);
+        return;
+    }
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.which == HAL::Touch::kWorldAbort) {
+        CancelTouchDrag();
+        return;
+    }
     auto& registry = sim.GetRegistry();
     // The current frame size: Update keeps it too, but is skipped while the
     // camera is held still.

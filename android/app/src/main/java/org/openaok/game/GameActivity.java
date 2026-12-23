@@ -24,6 +24,7 @@ import org.libsdl.app.SDLActivity;
  */
 public class GameActivity extends SDLActivity implements InputManager.InputDeviceListener {
     private static native void nativeMouseAttached(boolean attached);
+    private static native void nativeTouchSettings(boolean classic, int hold, int slop, boolean twoTap);
     /** Intent extra: true keeps the whole interface on the top screen, as upstream. */
     public static final String EXTRA_SINGLE = "single";
     private ThorScreens screens;
@@ -37,6 +38,15 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Immersive.safeWindow(this);
+        try {
+            nativeTouchSettings(getIntent().getBooleanExtra("classic", false),
+                    getIntent().getIntExtra("hold", 300), getIntent().getIntExtra("slop", 100),
+                    getIntent().getBooleanExtra("twoTap", true));
+        } catch (UnsatisfiedLinkError ignored) {}
+        if (getIntent().getBooleanExtra("rail", false)) {
+            ShortcutRail rail = new ShortcutRail(this, getIntent());
+            addContentView(rail, new android.view.ViewGroup.LayoutParams(-1, -1));
+        }
         Diagnostics.stage(this, "Game activity started");
         // The AYN Thor: the interface goes to the deck on the second screen
         // and the map takes the whole top screen (src/thor/Thor.cpp).

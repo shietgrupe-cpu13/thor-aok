@@ -12,6 +12,7 @@ import android.view.WindowInsets;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -54,6 +55,11 @@ final class Diagnostics {
             if (log(a).length() <= 20000) s.append("Stages\n")
                     .append(new String(Files.readAllBytes(log(a).toPath()), StandardCharsets.UTF_8));
         } catch (Exception ignored) {}
+        try {
+            File conversion = new File(a.getFilesDir(), "conversion.log");
+            if (conversion.isFile() && conversion.length() <= 32768)
+                s.append("Conversion\n").append(new String(Files.readAllBytes(conversion.toPath()), StandardCharsets.UTF_8));
+        } catch (IOException ignored) {}
         return s.toString();
     }
     static void actions(Activity a) {

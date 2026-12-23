@@ -30,8 +30,14 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ConvertActivity" android:exported="false"
+            android:process=":convert" android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
+
         <activity
             android:name=".GameActivity"
+            android:process=":game"
             android:exported="false"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleTask"

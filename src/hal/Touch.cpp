@@ -23,7 +23,6 @@ namespace {
 
 // How long a finger stays put to right-click, and how far it may wander
 // meanwhile -- of the screen's height -- and still be a tap or a hold.
-constexpr Uint32 kHoldMs = 300;
 constexpr float kSlop = 0.02f;
 constexpr int kMaxFingers = 10;
 #ifdef __IPHONEOS__
@@ -76,6 +75,18 @@ Gesture gesture;
 bool world_enabled = false, world_active = false, wall_aiming = false;
 SDL_FingerID world_fingers[kMaxFingers];
 int world_count = 0;
+bool world_suppressed = false;
+std::atomic<bool> classic{false}, two_tap{true};
+std::atomic<int> hold_ms{300}, slop_percent{100};
+
+void WorldSignal(Uint32 marker) {
+    SDL_Event e{};
+    e.type = SDL_MOUSEBUTTONDOWN;
+    e.button.which = marker;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.state = SDL_PRESSED;
+    SDL_PushEvent(&e);
+}
 float FrameScale();
 
 void WorldButton(bool down, float x, float y, Uint32 marker, int clicks = 1) {
@@ -96,6 +107,7 @@ void WorldResult(const Result& r) {
         WorldButton(true, r.x, r.y, kWorldTap, r.action == Action::DoubleTap ? 2 : 1);
         WorldButton(false, r.x, r.y, kWorldTap, r.action == Action::DoubleTap ? 2 : 1);
         break;
+    case Action::TwoTap: if (two_tap.load()) WorldSignal(kWorldCancel); break;
     case Action::Aim: case Action::BoxMove: Pointer::Move(r.x, r.y, true); break;
     case Action::BoxStart:
         WorldButton(true, r.dx, r.dy, kWorldBox);
@@ -111,7 +123,7 @@ void WorldResult(const Result& r) {
         }
         break;
     }
-    case Action::Cancel: Core::InputManager::Get().CancelTouchDrag(); break;
+    case Action::Cancel: WorldSignal(kWorldAbort); break;
     default: break;
     }
 }
@@ -257,14 +269,16 @@ void Down(SDL_FingerID id, float x, float y) {
         }
         g.mode = Mode::Pending;
         ++g.serial;
-        SDL_AddTimer(kHoldMs, HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
+        SDL_AddTimer(hold_ms.load(), HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
         return;
     }
     // Another finger: whatever the first was doing gives way to moving the map.
     if (g.mode == Mode::Dragging) {
         const Finger* first = Find(g.primary);
-        Pointer::Move(first != nullptr ? first->x : x, first != nullptr ? first->y : y, true);
+        (void)first;
+        Pointer::Move(-10000, -10000, true);
         Pointer::Release(SDL_BUTTON_LEFT);
+        WorldSignal(kWorldAbort);
     }
     if (g.mode != Mode::Panning) {
         g.pan_dx = 0.0f;
@@ -363,7 +377,7 @@ void SetWorld(bool active) {
 #ifdef __ANDROID__
     if (!active && world_enabled) {
         WorldResult(gesture.Cancel());
-        world_active = false; world_count = 0;
+        world_active = false; world_count = 0; world_suppressed = false;
         g.pan_dx = g.pan_dy = 0; g.zoom = 1;
     }
     world_enabled = active;
@@ -425,7 +439,7 @@ bool Handle(const SDL_Event& event) {
     const float x = event.tfinger.x * w;
     const float y = event.tfinger.y * h;
 #ifdef __ANDROID__
-    if (!world_active && world_enabled && !wall_aiming && g.count == 0 && event.type == SDL_FINGERDOWN) {
+    if (!world_active && world_enabled && g.count == 0 && event.type == SDL_FINGERDOWN) {
         if (auto* window = MainWindow()) {
             int gx = 0, gy = 0;
             window->ToGame(static_cast<int>(x), static_cast<int>(y), gx, gy);
@@ -439,19 +453,26 @@ bool Handle(const SDL_Event& event) {
         const auto id = event.tfinger.fingerId;
         if (event.type == SDL_FINGERDOWN) {
             if (world_count < kMaxFingers) world_fingers[world_count++] = id;
-            WorldResult(gesture.Down(id, x, y, g.aiming));
+            if (world_count > 2) {
+                WorldResult(gesture.Cancel());
+                world_suppressed = true;
+            }
+            if (world_suppressed) return true;
+            WorldResult(gesture.Down(id, x, y, g.aiming, SDL_GetTicks(), wall_aiming));
             if (gesture.Pending()) {
                 ++g.serial;
-                SDL_AddTimer(kHoldMs, HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
+                SDL_AddTimer(hold_ms.load(), HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
             }
         } else if (event.type == SDL_FINGERMOTION) {
-            WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f, 6.f, 28.f)));
+            if (!world_suppressed)
+                WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f), classic.load()));
         } else {
-            WorldResult(gesture.Up(id, x, y, SDL_GetTicks(), std::clamp(h * .012f, 6.f, 28.f)));
+            if (!world_suppressed)
+                WorldResult(gesture.Up(id, x, y, SDL_GetTicks(), std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f)));
             for (int i = 0; i < world_count; ++i) if (world_fingers[i] == id) {
                 world_fingers[i] = world_fingers[--world_count]; break;
             }
-            if (world_count == 0) world_active = false;
+            if (world_count == 0) { world_active = false; world_suppressed = false; }
         }
         return true;
     }
@@ -479,5 +500,15 @@ extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeMouse
     HAL::Touch::g_mouse = attached == JNI_TRUE;
     __android_log_print(ANDROID_LOG_INFO, "OpenAoK", "[Touch] mouse %s",
                         attached == JNI_TRUE ? "plugged in" : "not plugged in");
+}
+#endif
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeTouchSettings(
+    JNIEnv*, jclass, jboolean is_classic, jint hold, jint slop, jboolean enable_two) {
+    HAL::Touch::classic.store(is_classic == JNI_TRUE);
+    HAL::Touch::hold_ms.store(std::clamp(static_cast<int>(hold), 200, 700));
+    HAL::Touch::slop_percent.store(std::clamp(static_cast<int>(slop), 50, 200));
+    HAL::Touch::two_tap.store(enable_two == JNI_TRUE);
 }
 #endif

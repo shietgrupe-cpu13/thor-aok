@@ -7,6 +7,8 @@ namespace HAL::Touch {
 // Synthetic world taps use the existing mouse command path.
 inline constexpr Uint32 kWorldTap = 0xfffffffeu;
 inline constexpr Uint32 kWorldBox = 0xfffffffdu;
+inline constexpr Uint32 kWorldCancel = 0xfffffffcu;
+inline constexpr Uint32 kWorldAbort = 0xfffffffbu;
 void SetWorld(bool active);
 
 // Touch controls played as a mouse: the fingers are turned into the mouse SDL

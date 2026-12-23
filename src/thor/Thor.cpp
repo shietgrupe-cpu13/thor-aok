@@ -61,7 +61,7 @@ namespace {
 
 using UI = Rendering::UIRenderer;
 
-std::atomic<bool> g_dual{false};
+std::atomic<bool> g_dual{false}, g_world{false};
 
 // The snapshot's layout; ThorBridge.java reads it by the same numbers.
 enum Header : int {
@@ -222,6 +222,7 @@ void RunCommands(ECS::Simulation& sim, Rendering::Renderer& renderer, int win_w,
             }
             break;
         }
+        case kCancelOrDeselect: input.CancelOrDeselect(sim); break;
         case kMenu: UI::RequestDialog(Rendering::kGameMenu); break;
         case kObjectives: UI::RequestDialog(Rendering::kObjectives); break;
         case kTechTree: UI::RequestDialog(Rendering::kTechTree); break;
@@ -262,6 +263,8 @@ void RunCommands(ECS::Simulation& sim, Rendering::Renderer& renderer, int win_w,
 
 bool Dual() { return g_dual.load(std::memory_order_relaxed); }
 void SetDual(bool on) { g_dual.store(on); }
+void SetWorldActive(bool on) { g_world.store(on); }
+bool WorldActive() { return g_world.load(); }
 
 int Speed(int percent) {
     const int step = g_speed_step.exchange(0);
@@ -277,8 +280,8 @@ void Push(int type, int a, int b) {
 }
 
 void Frame(ECS::Simulation& sim, Rendering::Renderer& renderer, SDL_Renderer* sdl_r, int win_w, int win_h) {
+    if (WorldActive()) RunCommands(sim, renderer, win_w, win_h);
     if (!Dual()) return;
-    RunCommands(sim, renderer, win_w, win_h);
     DrawMinimap(sim, renderer, sdl_r, win_w, win_h);
 
     auto& registry = sim.GetRegistry();
@@ -500,4 +503,10 @@ JNIEXPORT jstring JNICALL Java_org_openaok_game_ThorBridge_text(JNIEnv* env, jcl
 }
 
 } // extern "C"
+#endif
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT jboolean JNICALL Java_org_openaok_game_ThorBridge_worldActive(JNIEnv*, jclass) {
+    return Thor::WorldActive() ? JNI_TRUE : JNI_FALSE;
+}
 #endif

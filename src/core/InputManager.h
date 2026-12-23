@@ -13,6 +13,7 @@ class InputManager {
     friend struct ThorAccess;   // thor/Thor.cpp: the deck's commands
 public:
     void CancelTouchDrag() { is_dragging = false; wall_drag = false; minimap_dragging = false; }
+    void CancelOrDeselect(ECS::Simulation& sim);
     static InputManager& Get() {
         static InputManager instance;
         return instance;
