@@ -103,6 +103,29 @@ public class ConvertActivity extends Activity {
         }
         return found;
     }
+    private static final String HD_DAT = "resources/_common/dat/empires2_x1_p1.dat";
+    // Accept the game directory, its resources directory, or a parent containing
+    // one game directory. All copied files retain their canonical HD paths.
+    private String[] locateHd(Uri tree, String root) throws IOException {
+        if (find(tree, root, HD_DAT) != null) return new String[]{root, ""};
+        if (find(tree, root, "_common/dat/empires2_x1_p1.dat") != null)
+            return new String[]{root, "resources/"};
+        for (Doc child : children(tree, root)) {
+            if (child.dir && find(tree, child.id, HD_DAT) != null)
+                return new String[]{child.id, ""};
+        }
+        StringBuilder names = new StringBuilder();
+        for (Doc child : children(tree, root)) {
+            if (names.length() > 160) break;
+            if (names.length() > 0) names.append(", ");
+            names.append(child.path);
+        }
+        throw new IOException("HD data was not found. Select the game folder or its resources folder. Selected contents: "
+                + (names.length() == 0 ? "(empty)" : names));
+    }
+    private Doc hdFile(Uri tree, String root, String prefix, String path) throws IOException {
+        return find(tree, root, prefix.isEmpty() ? path : path.substring(prefix.length()));
+    }
     private void copy(Uri tree, Doc doc, File target) throws IOException {
         ConverterNative.check("Copying selected HD files", 5);
         if (doc.dir) {
@@ -139,7 +162,8 @@ public class ConvertActivity extends Activity {
             if (tree == null) throw new IOException("No folder selected.");
             CopyActivity.removeTree(work);
             if (!work.mkdirs()) throw new IOException("Cannot create conversion workspace.");
-            String root = DocumentsContract.getTreeDocumentId(tree);
+            String[] location = locateHd(tree, DocumentsContract.getTreeDocumentId(tree));
+            String root = location[0], prefix = location[1];
             String[] required = {"resources/_common/dat/empires2_x1_p1.dat",
                 "resources/en/strings/key-value/key-value-strings-utf8.txt",
                 "resources/_common/drs/graphics", "resources/_common/drs/interface",
@@ -147,14 +171,14 @@ public class ConvertActivity extends Activity {
                 "resources/_common/dat/blendomatic_x1.dat", "resources/_common/dat/BlkEdge.Dat",
                 "resources/_common/dat/TileEdge.Dat", "resources/_common/terrain/textures",
                 "resources/_common/fonts"};
-            for (String path : required) if (find(tree,root,path) == null)
+            for (String path : required) if (hdFile(tree,root,prefix,path) == null)
                 throw new IOException("Missing HD file or folder: " + path);
             // Optional music is copied only if present.
             ArrayList<String> paths = new ArrayList<>(Arrays.asList(required));
-            if (find(tree,root,"resources/_common/sound") != null) paths.add("resources/_common/sound");
+            if (hdFile(tree,root,prefix,"resources/_common/sound") != null) paths.add("resources/_common/sound");
             File source = new File(work,"hd");
             for (String path : paths) {
-                Doc doc = find(tree,root,path);
+                Doc doc = hdFile(tree,root,prefix,path);
                 copy(tree,doc,new File(source,path));
             }
             scripts();
@@ -163,6 +187,11 @@ public class ConvertActivity extends Activity {
             LocalDataImport.install(this,new File(work,"OpenAoK-data"));
             ok = true; result = "Conversion and import completed. Return to the launcher to play.";
         } catch (Throwable e) {
+            if (!ConverterNative.cancelled) {
+                android.util.Log.e("OpenAoKConvert", "Conversion failed", e);
+                try (PrintWriter w = new PrintWriter(new FileWriter(log,true))) { e.printStackTrace(w); }
+                catch (IOException ignored) {}
+            }
             result = ConverterNative.cancelled ? "Conversion cancelled. Existing data was kept."
                     : "Conversion failed. Existing data was kept. " + e.getMessage();
         } finally {

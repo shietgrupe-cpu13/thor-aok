@@ -175,7 +175,8 @@ public class CopyActivity extends Activity {
         if (convert != null) convert.setEnabled(true);
         bar.setVisibility(View.GONE);
         choose.setVisibility(View.VISIBLE);
-        play.setVisibility(playable ? View.VISIBLE : View.GONE);
+        play.setVisibility(View.VISIBLE);
+        play.setEnabled(playable);
     }
 
     @Override

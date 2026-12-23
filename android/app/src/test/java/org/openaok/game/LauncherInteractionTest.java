@@ -34,7 +34,8 @@ public class LauncherInteractionTest {
         File game = new File(base,"game"); CopyActivity.removeTree(game);
         CopyActivity first = Robolectric.buildActivity(CopyActivity.class).setup().get();
         View root = first.getWindow().getDecorView();
-        assertEquals(View.GONE, find(root,"Play").getVisibility());
+        assertEquals(View.VISIBLE, find(root,"Play").getVisibility());
+        assertFalse(find(root,"Play").isEnabled());
         View settings = find(root,"Touch and shortcut settings"); assertNotNull(settings);
         settings.performClick();
         assertNotNull(org.robolectric.Shadows.shadowOf(first).getNextStartedActivity());
@@ -45,7 +46,7 @@ public class LauncherInteractionTest {
         try (FileWriter w = new FileWriter(new File(game,".installed"))) { w.write("" + BuildConfig.DATA_VERSION); }
         CopyActivity second = Robolectric.buildActivity(CopyActivity.class).setup().get();
         View play = find(second.getWindow().getDecorView(),"Play");
-        assertEquals(View.VISIBLE,play.getVisibility()); play.performClick();
+        assertEquals(View.VISIBLE,play.getVisibility()); assertTrue(play.isEnabled()); play.performClick();
         Intent intent = org.robolectric.Shadows.shadowOf(second).getNextStartedActivity();
         assertEquals(GameActivity.class.getName(),intent.getComponent().getClassName());
         CopyActivity.removeTree(game);

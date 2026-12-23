@@ -33,7 +33,7 @@
     <string name="deck_group_hint">Empty group. Select units, then hold this button to store them. A tap picks the group, a second tap looks at it.</string>
     <string name="deck_goto_empty">Your buildings appear here</string>
     <string name="deck_placing">Tap the top screen to place the building</string>
-    <string name="launch_need">Thor AoK plays from the data of Age of Empires II HD (Steam). On a PC or Mac, run the converter (python3 android/package.py --hd &lt;Age2HD folder&gt;), copy the OpenAoK-data folder it makes to this device (the SD card is fine), then choose that folder. The README has the steps.</string>
+    <string name="launch_need">Convert your Age of Empires II HD folder here, or choose an existing OpenAoK-data folder.</string>
     <string name="launch_newer">This version of Thor AoK needs newer game data than the copy on this device. Make the OpenAoK-data folder again with this release and choose it.</string>
     <string name="launch_ready">Game data found. Ready to play.</string>
     <string name="choose_folder">Choose data folder</string>
