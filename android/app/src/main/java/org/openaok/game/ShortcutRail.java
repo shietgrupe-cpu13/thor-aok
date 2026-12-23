@@ -18,12 +18,16 @@ final class ShortcutRail extends FrameLayout {
     private boolean collapsed;
     private LinearLayout panel;
     private float fx, fy;
-    private boolean active;
+    private boolean active, blocked;
     private final Runnable poll = new Runnable() {
         public void run() {
             boolean now = false;
             try { now = ThorBridge.worldActive(); } catch (UnsatisfiedLinkError ignored) {}
-            if (now != active) { active = now; panel.setVisibility(now ? VISIBLE : GONE); }
+            if (now != active) {
+                active = now; panel.setVisibility(now ? VISIBLE : GONE);
+                if (now) panel.post(() -> move(getPaddingLeft() + fx * Math.max(0, getWidth()-getPaddingLeft()-getPaddingRight()-panel.getWidth()),
+                        getPaddingTop() + fy * Math.max(0, getHeight()-getPaddingTop()-getPaddingBottom()-panel.getHeight())));
+            }
             postDelayed(this, 250);
         }
     };
@@ -110,9 +114,22 @@ final class ShortcutRail extends FrameLayout {
         panel.setY(Math.max(top, Math.min(y, Math.max(top, getHeight()-getPaddingBottom()-panel.getHeight()))));
     }
     private void savePosition() {
-        fx = panel.getX()/Math.max(1, getWidth()-panel.getWidth());
-        fy = panel.getY()/Math.max(1, getHeight()-panel.getHeight());
+        fx = (panel.getX()-getPaddingLeft())/Math.max(1, getWidth()-getPaddingLeft()-getPaddingRight()-panel.getWidth());
+        fy = (panel.getY()-getPaddingTop())/Math.max(1, getHeight()-getPaddingTop()-getPaddingBottom()-panel.getHeight());
         position.edit().putFloat("x", fx).putFloat("y", fy).putBoolean("collapsed", collapsed).apply();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (!blocked && e.getPointerCount() > 1) {
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel); cancel.recycle(); blocked = true;
+        }
+        if (blocked) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) blocked = false;
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
     }
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w,h,oldw,oldh); if (panel != null && (w != oldw || h != oldh)) post(this::rebuild);

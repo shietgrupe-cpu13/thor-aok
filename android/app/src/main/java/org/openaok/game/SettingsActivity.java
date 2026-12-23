@@ -65,7 +65,10 @@ public class SettingsActivity extends Activity {
         t.setText(name + " " + (s.getProgress()+min)); list.addView(s);
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar bar, int n, boolean user) {
-                t.setText(name + " " + (n+min)); if (user) p.edit().putInt(key, n+min).apply();
+                t.setText(name + " " + (n+min)); if (user) {
+                    p.edit().putInt(key, n+min).apply();
+                    if (key.equals("size")) getSharedPreferences("rail-position", 0).edit().remove("size").apply();
+                }
             }
             public void onStartTrackingTouch(SeekBar bar) {}
             public void onStopTrackingTouch(SeekBar bar) {}

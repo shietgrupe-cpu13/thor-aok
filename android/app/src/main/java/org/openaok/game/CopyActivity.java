@@ -55,6 +55,7 @@ public class CopyActivity extends Activity {
     private ProgressBar bar;
     private Button choose;
     private Button play;
+    private Button convert;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -147,7 +148,7 @@ public class CopyActivity extends Activity {
         Button diagnostics = new Button(this);
         diagnostics.setText("Copy or share diagnostics");
         diagnostics.setOnClickListener(v -> Diagnostics.actions(this));
-        Button convert = new Button(this);
+        convert = new Button(this);
         convert.setText("Convert Age of Empires II HD folder");
         convert.setOnClickListener(v -> {
             try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), kChooseHd); }
@@ -171,6 +172,7 @@ public class CopyActivity extends Activity {
     // the data already copied in.
     private void show(String text, boolean playable) {
         status.setText(text);
+        if (convert != null) convert.setEnabled(true);
         bar.setVisibility(View.GONE);
         choose.setVisibility(View.VISIBLE);
         play.setVisibility(playable ? View.VISIBLE : View.GONE);
@@ -193,6 +195,7 @@ public class CopyActivity extends Activity {
         Diagnostics.stage(this, "Import started");
         choose.setVisibility(View.GONE);
         play.setVisibility(View.GONE);
+        convert.setEnabled(false);
         bar.setVisibility(View.VISIBLE);
         bar.setProgress(0);
         status.setText(getString(R.string.reading));
@@ -384,6 +387,11 @@ public class CopyActivity extends Activity {
                 Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
         }
+    }
+
+    @Override public void onBackPressed() {
+        if (importing) { status.setText("Import in progress. Please wait."); return; }
+        super.onBackPressed();
     }
 
     @Override protected void onResume() {
