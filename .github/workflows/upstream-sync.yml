@@ -1,0 +1,44 @@
+name: Review upstream updates
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  propose:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Propose upstream merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git remote add upstream https://github.com/harmssi/thor-aok.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date."
+            exit 0
+          fi
+          if [ -n "$(gh pr list --base main --state open --label upstream-sync --json number --jq '.[0].number // empty')" ]; then
+            echo "An upstream sync PR is already open."
+            exit 0
+          fi
+          branch="sync/upstream-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git merge --no-edit upstream/main
+          git push origin "$branch"
+          gh label create upstream-sync --color 0366d6 --description 'Upstream synchronization' --force
+          gh pr create --base main --head "$branch" --label upstream-sync \
+            --title "Merge upstream main" --body "Review the upstream changes and Android baseline before merging."
+          gh workflow run android.yml --ref "$branch"
