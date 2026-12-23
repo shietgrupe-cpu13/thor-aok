@@ -25,7 +25,8 @@ android {
 
     defaultConfig {
         // Thor AoK: its own package, beside an upstream OpenAoK if one is installed.
-        applicationId(System.getenv('OPENAOK_SMOKE') == '1' ? 'de.harmssi.thoraok.smoke' : 'de.harmssi.thoraok')
+        applicationId(smokeBuild ? 'de.harmssi.thoraok.smoke.b' +
+                (System.getenv('OPENAOK_GIT_SHA') ?: 'local').take(8) : 'de.harmssi.thoraok')
         minSdk 29
         targetSdk 36
         // Minutes since 1970: a later build always installs over an earlier.
