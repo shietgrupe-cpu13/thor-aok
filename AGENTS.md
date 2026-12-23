@@ -44,6 +44,10 @@ Confirm the ARM64 APK verification and artifact upload passed. Investigate
 failures before merging. Preserve the run link and any device verification
 results in the PR.
 
+For mobile changes, run the data free gesture and geometry checks in the
+Android workflow. Check the exact source commit, APK checksum and signing
+fingerprint. Track physical device acceptance separately in the PR.
+
 ## Upstream synchronization
 
 Fetch upstream main and merge it into a review branch. Resolve conflicts with
