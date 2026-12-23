@@ -29,6 +29,8 @@
 #include "core/Media.h"
 #include "core/IsometricMath.h"
 #include "hal/GraphicCache.h"
+#include "hal/TouchOrder.h"
+#include "ecs/components/Resource.h"
 #include "hal/TextureManager.h"
 #include "physics/Grid.h"
 #include <SDL2/SDL.h>
@@ -443,7 +445,7 @@ constexpr int kUnitMargin = 3;
 // -- whose art holds the point: a building's or a tree's where it is opaque,
 // a unit's or an animal's as PickedByArt says.
 entt::entity PickIn(const entt::registry& registry, const std::vector<RenderEntry>& entries,
-                    float vx, float vy, bool ground) {
+                    float vx, float vy, bool ground, bool contextual = false) {
     // Back to front as drawn: the last that covers the point is in front.
     for (size_t i = entries.size(); i-- > 0;) {
         const RenderEntry& e = entries[i];
@@ -462,11 +464,21 @@ entt::entity PickIn(const entt::registry& registry, const std::vector<RenderEntr
         const bool on = body ? e.atlas->Holds(e.frame, fx, fy, kUnitMargin)
                              : e.atlas->Covers(e.frame, fx, fy);
         if (!on) continue;
-        if (const auto* part = registry.try_get<ECS::Components::PartOf>(e.ent)) {
-            if (registry.valid(part->building)) return part->building;
+        entt::entity candidate=e.ent;
+        if (const auto* part = registry.try_get<ECS::Components::PartOf>(candidate)) {
+            if (registry.valid(part->building)) candidate=part->building;
         }
-        if (!registry.all_of<ECS::Components::Selectable>(e.ent)) continue;
-        return e.ent;
+        if (contextual) {
+            const auto* owner=registry.try_get<ECS::Components::Owner>(candidate);
+            // Friendly mobile units frequently cover trees, berries and farms
+            // while walking. They must not hide an order target under them.
+            const bool site=registry.any_of<ECS::Components::Resource, ECS::Components::Building>(candidate);
+            const bool foreign=owner && owner->player_id != Core::LocalPlayer();
+            const auto* sel=registry.try_get<ECS::Components::Selectable>(candidate);
+            if (!HAL::Touch::ContextCandidate(site,foreign,sel && sel->is_selected)) continue;
+        }
+        if (!registry.all_of<ECS::Components::Selectable>(candidate)) continue;
+        return candidate;
     }
     return entt::null;
 }
@@ -488,6 +500,15 @@ entt::entity EntityRenderer::PickAt(const entt::registry& registry, float vx, fl
         if (const entt::entity found = PickIn(registry, entries, vx, vy, ground); found != entt::null) {
             return found;
         }
+    }
+    return entt::null;
+}
+
+entt::entity EntityRenderer::PickContextAt(const entt::registry& registry, float vx, float vy) {
+    const auto& entries=Entries();
+    for (const bool ground : {false,true}) {
+        const auto found=PickIn(registry,entries,vx,vy,ground,true);
+        if (found!=entt::null) return found;
     }
     return entt::null;
 }

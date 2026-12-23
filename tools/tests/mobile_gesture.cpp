@@ -6,6 +6,12 @@
 using HAL::Touch::Action;
 using HAL::Touch::Gesture;
 int main() {
+    static_assert(HAL::Touch::ContextCandidate(true, false, false)); // tree or building
+    static_assert(HAL::Touch::ContextCandidate(true, false, true)); // selected farm
+    static_assert(HAL::Touch::ContextCandidate(false, true, false)); // enemy
+    static_assert(!HAL::Touch::ContextCandidate(false, false, false)); // friendly unit
+    static_assert(!HAL::Touch::ContextCandidate(false, false, true)); // selected unit
+    static_assert(!HAL::Touch::ContextCandidate(false, true, true));
     static_assert(HAL::Touch::OrderResource(true, true, true));
     static_assert(!HAL::Touch::OrderResource(false, true, true));
     static_assert(!HAL::Touch::OrderResource(true, false, true));

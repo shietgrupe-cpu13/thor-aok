@@ -33,6 +33,8 @@ public:
     // the view, in the same unzoomed view pixels the frame was gathered in --
     // a unit, a tree, a building for any of its pieces -- or null.
     static entt::entity PickAt(const entt::registry& registry, float vx, float vy);
+    // Contextual orders can reach a resource or enemy beneath friendly units.
+    static entt::entity PickContextAt(const entt::registry& registry, float vx, float vy);
 
     // Whether `entity` is a unit or a living animal, which a click finds only
     // by its art: where it is opaque, a few pixels round that, or inside its

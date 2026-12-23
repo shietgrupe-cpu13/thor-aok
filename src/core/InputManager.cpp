@@ -1644,7 +1644,8 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
             if (world_tap) {
                 current_mouse_x = mx; current_mouse_y = my; mouse_in_window = true;
                 UpdateIntent(sim, renderer);
-                const auto target = Rendering::EntityRenderer::PickAt(registry, ax, ay);
+                auto target = Rendering::EntityRenderer::PickContextAt(registry, ax, ay);
+                if (target == entt::null) target = Rendering::EntityRenderer::PickAt(registry, ax, ay);
                 const auto* owner = target != entt::null ? registry.try_get<ECS::Components::Owner>(target) : nullptr;
                 bool worker = false;
                 auto workers = registry.view<ECS::Components::Selectable, ECS::Components::Worker,
@@ -1659,10 +1660,24 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                 const bool permitted = target != entt::null && ECS::Vision::Shows(registry, Core::LocalPlayer(), target) &&
                     (!registry.all_of<ECS::Components::Building>(target) ||
                      (owner && owner->player_id == Core::LocalPlayer()));
-                const bool work_target = HAL::Touch::OrderResource(worker, resource, permitted) ||
-                    (worker && intent == Intent::Work && target != entt::null &&
-                     registry.all_of<ECS::Components::Building>(target) && owner &&
-                     owner->player_id == Core::LocalPlayer());
+                bool building_work=false;
+                if (worker && target != entt::null && owner && owner->player_id == Core::LocalPlayer() &&
+                    registry.all_of<ECS::Components::Building>(target)) {
+                    building_work=registry.get<ECS::Components::Building>(target).state ==
+                                  ECS::Components::BuildingState::UnderConstruction;
+                    for (auto e : workers) {
+                        if (!workers.get<ECS::Components::Selectable>(e).is_selected ||
+                            workers.get<ECS::Components::Owner>(e).player_id != Core::LocalPlayer()) continue;
+                        if (ECS::DropSites::Takes(registry,e,target) || ECS::Repairs::CanRepair(registry,e,target))
+                            building_work=true;
+                    }
+                }
+                const bool work_target = HAL::Touch::OrderResource(worker, resource, permitted) || building_work;
+                if (!work_target && owner && owner->player_id == Core::LocalPlayer()) {
+                    // No contextual action applies. Retain normal friendly selection.
+                    target=Rendering::EntityRenderer::PickAt(registry,ax,ay);
+                    owner=target != entt::null ? registry.try_get<ECS::Components::Owner>(target) : nullptr;
+                }
                 own_target = owner && owner->player_id == Core::LocalPlayer() &&
                     registry.all_of<ECS::Components::Selectable>(target) && pending_order == PendingOrder::None &&
                     !work_target;
@@ -1739,7 +1754,9 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
             float click_x = static_cast<float>(wc.first);
             float click_y = static_cast<float>(wc.second);
             if (!on_minimap) {
-                const entt::entity art = Rendering::EntityRenderer::PickAt(registry, ax, ay);
+                entt::entity art = event.button.which == HAL::Touch::kWorldTap
+                    ? Rendering::EntityRenderer::PickContextAt(registry, ax, ay) : entt::null;
+                if (art == entt::null) art = Rendering::EntityRenderer::PickAt(registry, ax, ay);
                 if (art != entt::null && ECS::Vision::Shows(registry, Core::LocalPlayer(), art)) {
                     const auto& at = registry.get<ECS::Components::Transform>(art).position;
                     click_x = at.x.ToFloat();
@@ -1790,6 +1807,12 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                 }
                 if (d2 <= nearest_res) { nearest_res = d2; target_res = r; }
             }
+
+#ifdef __ANDROID__
+            if (event.button.which == HAL::Touch::kWorldTap && HAL::Touch::Verbose())
+                __android_log_print(ANDROID_LOG_DEBUG, "OpenAoKTouch",
+                    "order resource=%u world=(%.2f,%.2f)", static_cast<unsigned>(target_res), click_x, click_y);
+#endif
 
             // A dead Farm or fish trap of the player's: the selected
             // villagers put a new Farm up on it, or the Fishing Ships a new
