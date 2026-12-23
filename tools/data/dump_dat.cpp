@@ -560,7 +560,7 @@ int main(int argc, char** argv) {
     genie::DatFile dat;
     // AOE_DAT_GV picks another genieutils version (HD's dat: TC or Cysion).
     genie::GameVersion version = genie::GV_AoK;
-    if (const char* gv = std::getenv("AOE_DAT_GV")) {
+    if (const char* gv = argc > 2 ? argv[2] : std::getenv("AOE_DAT_GV")) {
         const std::string name = gv;
         if (name == "TC") version = genie::GV_TC;
         else if (name == "Cysion") version = genie::GV_Cysion;

@@ -163,19 +163,23 @@ def run(work, source, classic=False):
         common = os.path.join(source, "resources", "_common")
         dat = (os.path.join(source, "Data", "empires2_x1_p1.dat") if classic
                else os.path.join(common, "dat", "empires2_x1_p1.dat"))
+        expansion = os.path.join(common, "dat", "empires2_x2_p1.dat")
+        version = "TC"
+        if not classic and os.path.isfile(expansion):
+            dat, version = expansion, "Cysion"
         strings = os.path.join(source, "resources", "en", "strings", "key-value", "key-value-strings-utf8.txt")
         required = (dat,) if classic else (dat, strings, os.path.join(common, "drs", "graphics"))
         for path in required:
             if not os.path.exists(path):
                 raise ValueError("Select the Age of Empires II HD folder containing resources.")
         os.environ["AOE_DAT_PATH"] = dat
-        os.environ["AOE_DAT_GV"] = "TC"
+        os.environ["AOE_DAT_GV"] = version
         import datfile
         def load_dat():
             if datfile._cache is None:
                 checkpoint("Reading game tables", 10)
                 output = os.path.join(work, "dat.json")
-                if Native.dump(dat, output) != 0:
+                if Native.dump(dat, output, version) != 0:
                     raise ValueError("Could not read the HD game data file.")
                 with open(output, encoding="utf-8") as f:
                     datfile._cache = json.load(f)

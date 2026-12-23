@@ -6,7 +6,7 @@
 #include "../../../tools/data/dump_dat.cpp"
 #undef main
 
-int RunDatDump(const char* input, const char* output) {
+int RunDatDump(const char* input, const char* output, const char* version) {
     FILE* file = std::fopen(output, "wb");
     if (!file) return 3;
     std::fflush(stdout);
@@ -16,9 +16,9 @@ int RunDatDump(const char* input, const char* output) {
         std::fclose(file);
         return 3;
     }
-    char* argv[] = {const_cast<char*>("dump_dat"), const_cast<char*>(input)};
+    char* argv[] = {const_cast<char*>("dump_dat"), const_cast<char*>(input), const_cast<char*>(version)};
     int result = 1;
-    try { result = OpenAoKDatMain(2, argv); } catch (...) { result = 1; }
+    try { result = OpenAoKDatMain(3, argv); } catch (...) { result = 1; }
     if (std::fflush(stdout) != 0) result = 3;
     if (dup2(saved, STDOUT_FILENO) < 0) result = 3;
     close(saved);

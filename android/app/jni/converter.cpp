@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-int RunDatDump(const char*, const char*);
+int RunDatDump(const char*, const char*, const char*);
 namespace {
 struct String {
     JNIEnv* env;
@@ -14,9 +14,9 @@ struct String {
 };
 }
 extern "C" JNIEXPORT jint JNICALL
-Java_org_openaok_game_ConverterNative_dump(JNIEnv* env, jclass, jstring input, jstring output) {
-    String a(env,input), b(env,output);
-    return a.chars && b.chars ? RunDatDump(a.chars,b.chars) : 1;
+Java_org_openaok_game_ConverterNative_dump(JNIEnv* env, jclass, jstring input, jstring output, jstring version) {
+    String a(env,input), b(env,output), v(env,version);
+    return a.chars && b.chars && v.chars ? RunDatDump(a.chars,b.chars,v.chars) : 1;
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_org_openaok_game_ConverterNative_quantize(JNIEnv* env, jclass, jstring input, jstring palette, jstring output) {
