@@ -317,8 +317,8 @@ final class MobileHud extends View {
         }
         if ((h(ThorBridge.H_FLAGS) & (4 | 8 | ThorBridge.F_PLACING)) != 0) {
             RectF r = rect(safe.centerX() - 108 * u, ceiling, safe.centerX() - 4 * u, ceiling + size);
-            button(c, "Cancel", r, CANCEL, 0, false, true);
-            button(c, "Confirm", rect(safe.centerX() + 4 * u, ceiling, safe.centerX() + 108 * u, ceiling + size),
+            button(c, r, "Cancel", CANCEL, 0, false, true);
+            button(c, rect(safe.centerX() + 4 * u, ceiling, safe.centerX() + 108 * u, ceiling + size), "Confirm",
                     CONFIRM, 0, false, (h(ThorBridge.H_FLAGS) & 8) != 0);
         }
         if (MobileSettings.flag(activity, "perf", false)) {
