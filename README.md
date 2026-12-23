@@ -1,36 +1,30 @@
-# Thor AoK
+# OpenAoK Android
 
-**Age of Empires II on the AYN Thor, native, with a command deck on the second screen.**
+An unofficial community Android fork of OpenAoK, with Android development by **shietgrupe-cpu13**.
 
-> Not affiliated with, endorsed by or sponsored by Microsoft. No game data included: you need your own copy of **Age of Empires II HD** (Steam).
+> This project is not affiliated with or endorsed by Microsoft. No commercial game files are included. Supply your own legally obtained Age of Empires II files.
 
-▶ **[Update video: 0.2.0 + 0.3.0](https://youtu.be/nONaSOl06fk)** · **[Watch the install guide](https://youtu.be/cT8PKuzvq-g)** · **[Showcase video](https://youtu.be/a84hUf1OQok)** · **[30-second short](https://youtube.com/shorts/LNoEQ6FEUD0)**
+## Install
 
-| Town Center selected (top + bottom screen) | Build menu on the deck |
-|---|---|
-| ![Arabia start village on the top screen, command deck with the Town Center and its queue on the bottom screen](thor/screenshots/ingame-towncenter.jpg) | ![Villager selected, build menu with House, Mill, Mining Camp, Lumber Camp and Dock on the deck](thor/screenshots/deck-build-menu.jpg) |
+1. Download `AoKmobile01.apk` from [Releases](../../releases) and install it on an ARM64 Android device.
+2. Open OpenAoK and accept the first-launch terms.
+3. Select your legally obtained HD or classic game folder with **Convert game files**, or select an already-converted `OpenAoK-data` folder with **Choose data folder**.
+4. When the launcher reports that data is ready, tap **Play**.
 
-<sub>Real screenshots from an AYN Thor (deck language follows the system language, German here).</sub>
+Updates retain app data when the package and signing certificate match. The app uses Android's folder picker for optional player-file syncing.
 
-All Thor ports: [toravo.de/en/thor](https://toravo.de/en/thor/) · Made a video about this? Open an issue and I'll link it here.
+## Credits
 
-## Quick start
+- Original [OpenAoK engine](https://github.com/Zaydme/openaok) — Zaydme and contributors
+- [Thor AoK and Android adaptation](https://github.com/harmssi/thor-aok) — harmssi and contributors
+- Additional Android development — shietgrupe-cpu13
+- Age of Empires — Ensemble Studios and Microsoft
 
-1. **Install the APK.** Download `ThorAoK-0.1.0.apk` from [Releases](../../releases) on the Thor and install it (allow installing from your browser or file manager once).
-2. **Install Age of Empires II HD** from your Steam library on a PC or Mac (or on the Thor through a Steam client such as DroiDeck: the files are what matters).
-3. **Convert the data on a PC or Mac** (Python 3, CMake and a C++ compiler; Pillow and NumPy for the terrain):
-   ```sh
-   git clone <this repository> thor-aok && cd thor-aok
-   python3 -m pip install pillow numpy
-   python3 android/package.py --hd "<path to>/steamapps/common/Age2HD"
-   ```
-   This writes `android/build/OpenAoK-data/` (about 300 MB) from your own files.
-4. **Copy `OpenAoK-data` to the Thor** (SD card or internal storage, USB or `adb push`).
-5. **Start Thor AoK**, tap **Choose data folder**, open `OpenAoK-data`, **Use this folder → Allow**. The app checks every file against the manifest and copies it in; after that it starts straight away (**Play**). The folder on the card can be deleted afterwards.
+See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for applicable licenses and acknowledgments.
 
-**Permissions:** none to grant. The import uses Android's folder picker.
+## Upstream background
 
-If it works for you, a ⭐ on GitHub helps – and [subscribing on YouTube](https://www.youtube.com/@toravomusic?sub_confirmation=1) helps me bring more ports to the Thor.
+The sections below describe the upstream Thor adaptation and development tools.
 
 ---
 

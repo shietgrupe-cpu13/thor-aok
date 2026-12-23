@@ -1,6 +1,8 @@
 # Android public release preparation
 
-The production APK is always named `ThorAoK-arm64.apk` and uses the package
+Public APKs use `AoKmobileNN.apk`, starting at `AoKmobile01.apk` and increasing
+by one for each public release. CI's internal artifact is `ThorAoK-arm64.apk`.
+The production package is
 `de.harmssi.thoraok`. Android displays the version name from
 `android/release.properties` plus the Android workflow run number. CI adds
 that number to `versionCodeBase` for the integer version code. Keep the base
@@ -12,6 +14,10 @@ update requires the same package and signing certificate. Keep the signing
 key and password backed up securely. A separately signed installation cannot
 be updated with this key. Never uninstall or clear an existing installation
 to work around a signature mismatch without the owner's explicit consent.
+
+For a public release, build the exact tagged commit with the Android workflow,
+verify its signer and SHA-256, and publish the renamed APK and checksum together
+on the GitHub release. Use a stable version name in release.properties.
 
 The launcher displays terms once per terms revision. Acceptance and folder
 access are stored in app preferences and survive an in-place update. Clearing
