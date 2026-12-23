@@ -44,7 +44,12 @@ public class ConvertActivity extends Activity {
         log = new File(getFilesDir(),"conversion.log");
         work = new File(getFilesDir(),"conversion-work");
         if (b != null) {
-            stage.setText("Conversion interrupted. The previous installation is intact. Start again from the launcher.");
+            stage.setText(ConversionGate.running() ? "Conversion is already running. Return to its previous screen."
+                    : "Conversion interrupted. The previous installation is intact. Start again from the launcher.");
+            close.setEnabled(true); share.setEnabled(true); cancel.setEnabled(false); return;
+        }
+        if (!ConversionGate.acquire()) {
+            stage.setText("A conversion is already running. Return to its previous screen.");
             close.setEnabled(true); share.setEnabled(true); cancel.setEnabled(false); return;
         }
         running = true; committing = false; ConverterNative.cancelled = false; ConverterNative.owner = this;
@@ -235,6 +240,7 @@ public class ConvertActivity extends Activity {
             if (!committing) CopyActivity.removeTree(new File(getFilesDir(),"game-import"));
         }
         try (FileWriter w = new FileWriter(log,true)) { w.write(result + "\n"); } catch (IOException ignored) {}
+        ConversionGate.release();
         final String message = result; final boolean success = ok;
         runOnUiThread(() -> {
             running = false; stage.setText(message); if (success) bar.setProgress(100);

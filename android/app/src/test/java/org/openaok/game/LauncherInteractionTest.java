@@ -79,6 +79,15 @@ public class LauncherInteractionTest {
         credits.performClick();
         assertTrue(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing());
     }
+    @Test public void conversionGateRejectsConcurrentOwners() {
+        assertTrue(ConversionGate.acquire());
+        try {
+            assertTrue(ConversionGate.running());
+            assertFalse(ConversionGate.acquire());
+        } finally { ConversionGate.release(); }
+        assertTrue(ConversionGate.acquire());
+        ConversionGate.release();
+    }
     @Test public void railCanCollapseAndExpand() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ShortcutRail rail = new ShortcutRail(activity, new Intent());
