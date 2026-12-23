@@ -61,6 +61,7 @@ jobs:
           key: ${{ runner.os }}-android-arm64-ndk28-${{ hashFiles('android/fetch_deps.sh', 'android/app/build.gradle', '**/CMakeLists.txt', '**/*.cmake') }}-${{ github.event.pull_request.head.sha || github.sha }}
           restore-keys: |
             ${{ runner.os }}-android-arm64-ndk28-${{ hashFiles('android/fetch_deps.sh', 'android/app/build.gradle', '**/CMakeLists.txt', '**/*.cmake') }}-
+            ${{ runner.os }}-android-arm64-ndk28-
       - name: Fetch and verify native dependencies
         run: bash android/fetch_deps.sh
       - name: Build release APK with debug signing
