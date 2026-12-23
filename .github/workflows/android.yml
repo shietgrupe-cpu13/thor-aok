@@ -88,3 +88,21 @@ jobs:
           name: thor-aok-next-arm64-${{ github.event.pull_request.head.sha || github.sha }}
           path: dist/
           if-no-files-found: error
+      - name: Build isolated launcher smoke APK
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: |
+          export OPENAOK_VERSION="next-$(git rev-parse --short=12 HEAD)"
+          ./gradlew assembleRelease -PsmokePackage=true --no-daemon --max-workers=4
+          apk=app/build/outputs/apk/release/app-release.apk
+          python3 ../tools/verify_android_apk.py "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='de.harmssi.thoraok.smoketest'"
+          mkdir -p ../smoke-dist
+          cp "$apk" ../smoke-dist/ThorAoK-smoke-arm64.apk
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: thor-aok-smoke-arm64-${{ github.event.pull_request.head.sha }}
+          path: smoke-dist/ThorAoK-smoke-arm64.apk
+          if-no-files-found: error

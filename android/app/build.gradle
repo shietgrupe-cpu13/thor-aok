@@ -24,6 +24,12 @@ android {
     defaultConfig {
         // Thor AoK: its own package, beside an upstream OpenAoK if one is installed.
         applicationId 'de.harmssi.thoraok'
+        // A separate package allows launcher smoke tests without touching
+        // the installed game's data or requiring its signing key.
+        if (project.findProperty('smokePackage') == 'true') {
+            applicationIdSuffix '.smoketest'
+            versionNameSuffix '-smoke'
+        }
         minSdk 29
         targetSdk 36
         // Minutes since 1970: a later build always installs over an earlier.
