@@ -117,6 +117,28 @@ public class LauncherInteractionTest {
         rail.setWorldVisible(false);
         assertEquals(View.GONE,panel.getVisibility());
     }
+    @Test public void railGripMovesAndPersistsWithinScreen() {
+        Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
+        activity.getSharedPreferences("rail-position",0).edit().clear().commit();
+        ShortcutRail rail=new ShortcutRail(activity,new Intent()); rail.setWorldVisible(true);
+        rail.measure(View.MeasureSpec.makeMeasureSpec(1200,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.EXACTLY));
+        rail.layout(0,0,1200,600);
+        View panel=rail.getChildAt(0);
+        float x=panel.getX()+8, y=panel.getY()+8;
+        android.view.MotionEvent down=android.view.MotionEvent.obtain(0,0,0,x,y,0);
+        android.view.MotionEvent move=android.view.MotionEvent.obtain(0,20,2,1,1,0);
+        android.view.MotionEvent up=android.view.MotionEvent.obtain(0,40,1,1,1,0);
+        assertTrue(rail.dispatchTouchEvent(down)); rail.dispatchTouchEvent(move); rail.dispatchTouchEvent(up);
+        down.recycle(); move.recycle(); up.recycle();
+        assertEquals(0f,panel.getX(),1f); assertEquals(0f,panel.getY(),1f);
+        assertEquals(0f,activity.getSharedPreferences("rail-position",0).getFloat("positionX",1),.01f);
+        ShortcutRail restored=new ShortcutRail(activity,new Intent()); restored.setWorldVisible(true);
+        restored.measure(View.MeasureSpec.makeMeasureSpec(1200,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.EXACTLY));
+        restored.layout(0,0,1200,600);
+        assertEquals(0f,restored.getChildAt(0).getX(),1f);
+    }
     @Test public void controlsDefaultToVisibleRailAndPersist() {
         android.content.Context c=RuntimeEnvironment.getApplication();
         ControlSettings.prefs(c).edit().clear().commit();

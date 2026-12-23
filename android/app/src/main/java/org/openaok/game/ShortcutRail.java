@@ -12,7 +12,8 @@ final class ShortcutRail extends FrameLayout {
     private final android.content.SharedPreferences state;
     private LinearLayout panel;
     private ScrollView scroll;
-    private boolean collapsed, captured, blocked, active;
+    private boolean collapsed, captured, blocked, active, dragging;
+    private float fractionX, fractionY;
     private final Runnable poll = new Runnable() {
         public void run() {
             boolean now=false;
@@ -28,6 +29,8 @@ final class ShortcutRail extends FrameLayout {
         opacity=Math.max(30,Math.min(100,i.getIntExtra("opacity",85)));
         size=Math.max(75,Math.min(150,i.getIntExtra("size",90)));
         collapsed=state.getBoolean("collapsed",false);
+        fractionX=fraction(state.getFloat("positionX",1f));
+        fractionY=fraction(state.getFloat("positionY",.13f));
         setElevation(dp(12)); setFocusable(false); rebuild();
     }
     void setWorldVisible(boolean now) {
@@ -54,11 +57,40 @@ final class ShortcutRail extends FrameLayout {
         panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(MedievalStyle.surface(activity,R.drawable.launcher_stone,true));
         panel.setAlpha(opacity/100f); panel.setPadding(dp(3),dp(3),dp(3),dp(3));
-        LayoutParams p=new LayoutParams(scaled(collapsed ? 62 : 104),-2,Gravity.RIGHT|Gravity.TOP);
+        LayoutParams p=new LayoutParams(scaled(collapsed ? 76 : 112),-2,Gravity.LEFT|Gravity.TOP);
         addView(panel,p);
+        LinearLayout header=new LinearLayout(activity);
+        panel.addView(header,-1,scaled(30));
+        TextView grip=key("⋮",true); grip.setContentDescription("Drag shortcuts");
+        header.addView(grip,scaled(25),-1);
+        grip.setOnTouchListener(new OnTouchListener() {
+            float downX, downY, startX, startY;
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    dragging=true; downX=e.getRawX(); downY=e.getRawY();
+                    startX=panel.getX(); startY=panel.getY(); return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (dragging) dragTo(startX+e.getRawX()-downX,startY+e.getRawY()-downY);
+                    return true;
+                case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
+                    if (dragging) {
+                        dragging=false;
+                        state.edit().putFloat("positionX",fractionX).putFloat("positionY",fractionY).apply();
+                    }
+                    return true;
+                default: return true;
+                }
+            }
+        });
+        if (android.os.Build.VERSION.SDK_INT>=29) {
+            grip.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) ->
+                v.setSystemGestureExclusionRects(java.util.Collections.singletonList(
+                    new android.graphics.Rect(0,0,r-l,b-t))));
+        }
         TextView toggle=key(collapsed ? "Keys +" : "Keys −",true);
         toggle.setContentDescription(collapsed ? "Expand shortcuts" : "Collapse shortcuts");
-        panel.addView(toggle,-1,scaled(30));
+        header.addView(toggle,new LinearLayout.LayoutParams(0,-1,1));
         toggle.setOnClickListener(v -> {
             collapsed=!collapsed; state.edit().putBoolean("collapsed",collapsed).apply(); rebuild();
         });
@@ -86,13 +118,25 @@ final class ShortcutRail extends FrameLayout {
         }
         panel.setVisibility(active ? VISIBLE : GONE); position();
     }
+    private static float fraction(float n) {
+        return Float.isFinite(n) ? Math.max(0,Math.min(1,n)) : 0;
+    }
+    private float travelX() { return Math.max(0,getWidth()-panel.getWidth()); }
+    private float travelY() { return Math.max(0,getHeight()-panel.getHeight()); }
+    private void dragTo(float x,float y) {
+        if (panel.getWidth()==0 || panel.getHeight()==0) return;
+        float tx=travelX(), ty=travelY();
+        x=Math.max(0,Math.min(x,tx)); y=Math.max(0,Math.min(y,ty));
+        fractionX=tx>0 ? x/tx : 0; fractionY=ty>0 ? y/ty : 0;
+        panel.setX(x); panel.setY(y);
+    }
+    private void placePanel() {
+        if (panel==null || dragging || panel.getWidth()==0 || panel.getHeight()==0) return;
+        panel.setX(fractionX*travelX()); panel.setY(fractionY*travelY());
+    }
     private void position() {
         if (panel==null) return;
-        LayoutParams p=(LayoutParams)panel.getLayoutParams();
-        if (p==null) return;
-        // Keep the keys above the bottom command panel and away from the top bar.
         int h=getHeight();
-        p.rightMargin=dp(5); p.topMargin=Math.max(dp(22),Math.round(h*.13f));
         if (scroll!=null && h>0) {
             ViewGroup.LayoutParams sp=scroll.getLayoutParams();
             int max=Math.max(scaled(30),Math.round(h*.47f)-scaled(30));
@@ -100,15 +144,20 @@ final class ShortcutRail extends FrameLayout {
             int height=Math.min(scaled(33)*count,max);
             if (sp.height!=height) { sp.height=height; scroll.setLayoutParams(sp); }
         }
-        panel.setLayoutParams(p);
+        placePanel();
     }
-    @Override protected void onSizeChanged(int w,int h,int ow,int oh) { super.onSizeChanged(w,h,ow,oh); post(this::position); }
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b) {
+        super.onLayout(changed,l,t,r,b); placePanel();
+    }
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh) {
+        super.onSizeChanged(w,h,ow,oh); post(this::position);
+    }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int action=e.getActionMasked();
         if (action==MotionEvent.ACTION_DOWN) {
             captured=active && panel.getVisibility()==VISIBLE &&
-                    e.getX()>=panel.getLeft() && e.getX()<panel.getRight() &&
-                    e.getY()>=panel.getTop() && e.getY()<panel.getBottom();
+                    e.getX()>=panel.getX() && e.getX()<panel.getX()+panel.getWidth() &&
+                    e.getY()>=panel.getY() && e.getY()<panel.getY()+panel.getHeight();
             blocked=false;
             if (!captured) return false;
         }

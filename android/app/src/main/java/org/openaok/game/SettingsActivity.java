@@ -43,7 +43,7 @@ public class SettingsActivity extends Activity {
         check("Verbose touch diagnostics (logcat)", "verbose", false);
         label("Shortcut rail");
         check("Show shortcut rail", "rail", true);
-        label("The rail stays on the right. Collapse it or scroll to see more shortcuts. Hold a group shortcut to assign it.");
+        label("Drag the dotted grip to move the rail. Collapse or scroll to see more shortcuts. Hold a group shortcut to assign it.");
         slider("Opacity (%)", "opacity", 30, 100, 85);
         slider("Size (%)", "size", 75, 150, 90);
         for (int n = 0; n < ControlSettings.SHORTCUTS.length; n++) {
@@ -56,6 +56,11 @@ public class SettingsActivity extends Activity {
             });
             list.addView(c);
         }
+        Button resetPosition=new Button(this); resetPosition.setText("Reset rail position");
+        MedievalStyle.button(resetPosition,false);
+        resetPosition.setOnClickListener(v -> getSharedPreferences("rail-position",0).edit()
+                .remove("positionX").remove("positionY").apply());
+        list.addView(resetPosition);
         Button reset = new Button(this); reset.setText("Reset all controls");
         MedievalStyle.button(reset,false); reset.setOnClickListener(v -> { boolean single=p.getBoolean("single",false); p.edit().clear().putBoolean("single",single).apply(); getSharedPreferences("rail-position", 0).edit().clear().apply(); render(); }); list.addView(reset);
         Button done = new Button(this); done.setText("Done"); MedievalStyle.button(done,true); done.setOnClickListener(v -> finish()); list.addView(done);
