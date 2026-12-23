@@ -37,6 +37,7 @@
 #include "ecs/components/Worker.h"
 #include "pathfinding/ApproachPlanner.h"
 #include "core/ConfigManager.h"
+#include "core/MapGenerator.h"
 #include "pathfinding/Pathfinder.h"
 #include "verify/Shore.h"
 
@@ -712,6 +713,36 @@ bool CheckGathering() {
             }
             if (!room) verdict = "no ground beside a forest for a Lumber Camp";
             else if (!cutting) verdict = "a Lumber Camp's builder did not cut the forest beside it";
+        }
+    }
+
+    // The procedural fallback is used when the random-map archive is missing.
+    // Its sprites must be real, selectable resource entities too.
+    if (std::strcmp(verdict, "ok") == 0) {
+        Physics::Grid grid(96, 96);
+        entt::registry objects;
+        Core::MapGenConfig config;
+        config.width = config.height = 96;
+        Core::MapGenerator::GenerateProcedural(grid, objects, 12345, config);
+        auto& cfg = Core::ConfigManager::Get();
+        const char* names[] = {"FORAGE", "OAKTREE", "GOLD", "STONE"};
+        const Core::ResourceType types[] = {Core::ResourceType::Food, Core::ResourceType::Wood,
+                                            Core::ResourceType::Gold, Core::ResourceType::Stone};
+        for (int i = 0; i < 4; ++i) {
+            const int id = cfg.RmsConstant(names[i]);
+            bool found = false;
+            auto targets = objects.view<ECS::Components::Identity, ECS::Components::Resource>();
+            for (auto e : targets) {
+                if (targets.get<ECS::Components::Identity>(e).unit_id != id) continue;
+                const auto& resource = targets.get<ECS::Components::Resource>(e);
+                if (!objects.all_of<ECS::Components::Selectable>(e) ||
+                    resource.type != types[i] || resource.current_amount <= 0) {
+                    verdict = "procedural resource is not a selectable stockpile";
+                    break;
+                }
+                found = true;
+            }
+            if (!found) { verdict = "procedural map lacks a gatherable resource"; break; }
         }
     }
 

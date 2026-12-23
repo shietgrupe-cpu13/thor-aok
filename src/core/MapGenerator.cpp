@@ -970,10 +970,23 @@ std::vector<std::pair<int, int>> Core::MapGenerator::GenerateProcedural(Physics:
         player_starts.push_back({px, py});
     }
     
+    auto& cfg = Core::ConfigManager::Get();
+    // Keep decorative variation independent of the procedural placement RNG.
+    Core::Random art_rng(static_cast<uint64_t>(seed) + 0x415254u);
+    auto place_object = [&](entt::entity entity, const Core::ConfigManager::ObjectArt& art) {
+        PlaceMapObject(registry, entity, art, art_rng);
+        if (const auto* worth = cfg.GetGaiaObject(art.unit_id);
+            worth && worth->resource >= 0 && worth->amount > 0) {
+            registry.emplace<ECS::Components::Resource>(entity, ECS::Components::Resource{
+                .type = static_cast<ResourceType>(worth->resource),
+                .current_amount = worth->amount,
+            });
+        }
+    };
     auto spawn_group = [&](const std::string& type, int anchor_x, int anchor_y, int count, bool tight) {
-        int obj_slp = Core::ConfigManager::Get().GetSlpIdForUnitName(type);
-        if (obj_slp == -1) return;
-        
+        const auto art = cfg.GetObjectArt(cfg.RmsConstant(type));
+        if (!art.Valid()) return;
+
         for (int i = 0; i < count; ++i) {
             int ox = anchor_x, oy = anchor_y;
             bool found = false;
@@ -1020,15 +1033,9 @@ std::vector<std::pair<int, int>> Core::MapGenerator::GenerateProcedural(Physics:
                     .previous_position = { Core::Fixed32(ox), Core::Fixed32(oy) }
                 });
                 
-                int frame = 0;
-                if (type == "GOLD") frame = 5;
-                else if (type == "STONE") frame = 3;
-                
-                registry.emplace<ECS::Components::Sprite>(entity, ECS::Components::Sprite{
-                    .slp_id = obj_slp,
-                    .slp_frame = frame,
-                    .width = 0, .height = 0,
-                });
+                // The same identity, selection, health and resource setup used
+                // by scripted maps makes these objects valid command targets.
+                place_object(entity, art);
             }
         }
     };
@@ -1066,24 +1073,22 @@ std::vector<std::pair<int, int>> Core::MapGenerator::GenerateProcedural(Physics:
         spawn_group("RELIC", rx, ry, 1, false);
     }
     
-    int tree_slp = Core::ConfigManager::Get().GetSlpIdForUnitName("OAKTREE");
-    if (tree_slp == -1) tree_slp = 4652;
-    for (int y = 0; y < config.height; ++y) {
-        for (int x = 0; x < config.width; ++x) {
-            if (grid.GetTile(x, y).has_tree) {
+    const auto tree_art = cfg.GetObjectArt(cfg.RmsConstant("OAKTREE"));
+    if (tree_art.Valid()) {
+        for (int y = 0; y < config.height; ++y) {
+            for (int x = 0; x < config.width; ++x) {
+                if (!grid.GetTile(x, y).has_tree) continue;
                 auto entity = registry.create();
                 registry.emplace<ECS::Components::Transform>(entity, ECS::Components::Transform{
                     .position = { Core::Fixed32(x), Core::Fixed32(y) },
                     .previous_position = { Core::Fixed32(x), Core::Fixed32(y) }
                 });
-                registry.emplace<ECS::Components::Sprite>(entity, ECS::Components::Sprite{
-                    .slp_id = tree_slp,
-                    .slp_frame = static_cast<int>(rng() % 14), // Tree shape variant
-                    .width = 0, .height = 0,
-                });
+                // Preserve the placement RNG sequence used by older maps.
+                (void)(rng() % 14);
+                place_object(entity, tree_art);
             }
         }
     }
-    
+
     return player_starts;
 }
