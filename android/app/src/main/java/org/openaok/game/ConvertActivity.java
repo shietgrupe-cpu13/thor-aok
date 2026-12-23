@@ -212,8 +212,11 @@ public class ConvertActivity extends Activity {
                     throw new IOException("Missing HD file or folder: " + path);
                 // Optional music is copied only if present.
                 ArrayList<String> paths = new ArrayList<>(Arrays.asList(required));
-                if (!classic && hdFile(tree,root,prefix,"resources/_common/dat/empires2_x2_p1.dat") != null)
-                    paths.add("resources/_common/dat/empires2_x2_p1.dat");
+                for (String optional : new String[]{"resources/_common/dat/empires2_x2_p1.dat",
+                        "resources/_common/drs/gamedata_x2", "resources/_common/ai",
+                        "resources/_common/random-map-scripts", "resources/_common/drs/retail-campaigns"}) {
+                    if (!classic && hdFile(tree,root,prefix,optional) != null) paths.add(optional);
+                }
                 if (!classic && hdFile(tree,root,prefix,"resources/_common/sound") != null) paths.add("resources/_common/sound");
                 if (classic) {
                     copyClassic(tree, root, source);

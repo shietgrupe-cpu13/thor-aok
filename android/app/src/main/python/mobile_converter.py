@@ -199,6 +199,10 @@ def run(work, source, classic=False):
             try:
                 sys.argv = [hd.__file__, source]
                 hd.main()
+                if version == "Cysion":
+                    import hd_expansions
+                    checkpoint("Merging HD expansion archives", 40)
+                    hd_expansions.convert(work, source)
             finally:
                 sys.argv = old
         prep.extract_palette()
