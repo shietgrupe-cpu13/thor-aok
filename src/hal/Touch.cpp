@@ -78,7 +78,7 @@ int world_count = 0;
 bool world_suppressed = false;
 std::atomic<bool> classic{false}, two_tap{true};
 std::atomic<int> hold_ms{300}, slop_percent{100}, velocity_percent{100},
-    pan_percent{100}, zoom_percent{100};
+    pan_percent{100}, zoom_percent{100}, box_delay_ms{170};
 std::atomic<bool> verbose{false};
 
 void WorldSignal(Uint32 marker) {
@@ -426,7 +426,11 @@ bool Handle(const SDL_Event& event) {
 #endif
     if (g.hold_event != 0 && g.hold_event != static_cast<Uint32>(-1) && event.type == g.hold_event) {
         if (world_active) {
-            if (static_cast<Uint32>(event.user.code) == g.serial && gesture.Hold().action == Action::Hold) Tick();
+            if (static_cast<Uint32>(event.user.code) == g.serial) {
+                Result r=gesture.Hold();
+                if (r.action == Action::Hold || r.action == Action::BoxStart) Tick();
+                WorldResult(r);
+            }
             return true;
         }
         if (g.mode == Mode::Pending && static_cast<Uint32>(event.user.code) == g.serial) {
@@ -471,11 +475,11 @@ bool Handle(const SDL_Event& event) {
             WorldResult(gesture.Down(id, x, y, g.aiming, SDL_GetTicks(), wall_aiming));
             if (gesture.Pending()) {
                 ++g.serial;
-                SDL_AddTimer(hold_ms.load(), HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
+                SDL_AddTimer(box_delay_ms.load(), HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
             }
         } else if (event.type == SDL_FINGERMOTION) {
             if (!world_suppressed)
-                WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f), classic.load(), SDL_GetTicks(), h * .8f * velocity_percent.load()/100.f));
+                WorldResult(gesture.Move(id, x, y, std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f), classic.load(), SDL_GetTicks(), h * .45f * velocity_percent.load()/100.f));
         } else {
             if (!world_suppressed)
                 WorldResult(gesture.Up(id, x, y, SDL_GetTicks(), std::clamp(h * .012f * slop_percent.load() / 100.f, 4.f, 40.f)));
@@ -516,7 +520,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeMouse
 #ifdef __ANDROID__
 extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeTouchSettings(
     JNIEnv*, jclass, jboolean is_classic, jint hold, jint slop, jboolean enable_two,
-    jint pan, jint zoom, jint velocity, jboolean debug) {
+    jint pan, jint zoom, jint velocity, jint delay, jboolean debug) {
     HAL::Touch::classic.store(is_classic == JNI_TRUE);
     HAL::Touch::hold_ms.store(std::clamp(static_cast<int>(hold), 200, 700));
     HAL::Touch::slop_percent.store(std::clamp(static_cast<int>(slop), 50, 200));
@@ -524,6 +528,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeTouch
     HAL::Touch::pan_percent.store(std::clamp(static_cast<int>(pan), 50, 200));
     HAL::Touch::zoom_percent.store(std::clamp(static_cast<int>(zoom), 50, 200));
     HAL::Touch::velocity_percent.store(std::clamp(static_cast<int>(velocity), 50, 200));
+    HAL::Touch::box_delay_ms.store(std::clamp(static_cast<int>(delay), 100, 350));
     HAL::Touch::verbose.store(debug == JNI_TRUE);
 }
 #endif

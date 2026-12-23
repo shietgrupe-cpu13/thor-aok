@@ -95,8 +95,8 @@ public class LauncherInteractionTest {
         rail.setWorldVisible(true);
         View toggle=find(rail,"Keys −"); assertNotNull(toggle); toggle.performClick();
         assertNotNull(find(rail,"Keys +")); find(rail,"Keys +").performClick();
-        assertNotNull(find(rail,"Cancel / deselect"));
-        find(rail,"Cancel / deselect").performClick();
+        assertNotNull(find(rail,"Cancel"));
+        find(rail,"Cancel").performClick();
     }
     @Test public void railOnlyCapturesTouchesInsideItsPanel() {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();

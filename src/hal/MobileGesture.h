@@ -14,7 +14,7 @@ class Gesture {
     struct Point { int64_t id = -1; float x = 0, y = 0, ox = 0, oy = 0; };
     Point a, b;
     Mode mode = Mode::Idle;
-    float sx = 0, sy = 0, lx = 0, ly = 0, distance = 0, path = 0;
+    float sx = 0, sy = 0, lx = 0, ly = 0, distance = 0, path = 0, tolerance = 8;
     float tap_x = 0, tap_y = 0;
     uint32_t tap_time = 0, first_time = 0;
     bool tapped = false, multi_tap = false, moving = false;
@@ -62,16 +62,21 @@ public:
         }
         if (id != a.id) return {};
         if (mode == Mode::Aim) return {Action::Aim, x, y};
+        tolerance = slop;
         if ((mode == Mode::Pending || mode == Mode::Held) && std::hypot(x-sx, y-sy) > slop) {
-            float distance_from_start = std::hypot(x-sx, y-sy);
-            path += std::hypot(x-lx, y-ly);
-            float speed = distance_from_start * 1000.f / static_cast<float>(now-first_time ? now-first_time : 1);
-            bool straight = distance_from_start >= path * .8f;
-            bool box = mode == Mode::Held || classic || speed < velocity || !straight;
-            mode = box ? Mode::Box : Mode::Pan; tapped = false;
-            lx = x; ly = y;
-            return box ? Result{Action::BoxStart, x, y, sx, sy}
-                       : Result{Action::Pan, x, y, x-sx, y-sy};
+            float displacement = std::hypot(x-sx, y-sy);
+            float next_path = path + std::hypot(x-lx, y-ly);
+            float speed = displacement * 1000.f / static_cast<float>(now-first_time ? now-first_time : 1);
+            bool straight = displacement >= next_path * .8f;
+            // A fast, straight swipe pans immediately. Slower movement waits
+            // for the short hold timer before the selection rectangle starts.
+            if (mode == Mode::Held || classic || (speed >= velocity && straight)) {
+                bool box = mode == Mode::Held || classic;
+                mode = box ? Mode::Box : Mode::Pan; tapped = false;
+                lx=x; ly=y;
+                return box ? Result{Action::BoxStart, x, y, sx, sy}
+                           : Result{Action::Pan, x, y, x-sx, y-sy};
+            }
         }
         if (mode == Mode::Pending || mode == Mode::Held) {
             path += std::hypot(x-lx, y-ly); lx=x; ly=y;
@@ -84,7 +89,12 @@ public:
     }
     Result Hold() {
         if (mode != Mode::Pending) return {};
-        mode = Mode::Held; tapped = false;
+        tapped = false;
+        if (std::hypot(lx-sx, ly-sy) > tolerance) {
+            mode = Mode::Box;
+            return {Action::BoxStart, lx, ly, sx, sy};
+        }
+        mode = Mode::Held;
         return {Action::Hold, sx, sy};
     }
     Result Up(int64_t id, float x, float y, uint32_t now, float slop) {

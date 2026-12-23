@@ -28,14 +28,14 @@ public class SettingsActivity extends Activity {
                 boolean classic = name.equals("Classic");
                 p.edit().putBoolean("classic", classic).putInt("hold", 300).putInt("slop", 100)
                         .putBoolean("twoTap", true).putInt("pan",100).putInt("zoom",100)
-                        .putInt("velocity",100).apply();
+                        .putInt("velocity",100).putInt("boxDelay",170).apply();
                 render();
             });
         }
         list.addView(presets);
-        label("Mobile selects with deliberate drags and pans with fast swipes. Classic drags select.");
+        label("Mobile pans with quick swipes. Pause briefly to drag a selection box. Classic drags select immediately.");
         check("Two-finger tap cancels or deselects", "twoTap", true);
-        slider("Hold delay (ms)", "hold", 200, 700, 300);
+        slider("Box selection delay (ms)", "boxDelay", 100, 350, 170);
         slider("Box selection tolerance (%)", "slop", 50, 200, 100);
         slider("Camera panning sensitivity (%)", "pan", 50, 200, 100);
         slider("Gesture velocity threshold (%)", "velocity", 50, 200, 100);

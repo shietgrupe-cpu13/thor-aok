@@ -24,7 +24,7 @@ import org.libsdl.app.SDLActivity;
  */
 public class GameActivity extends SDLActivity implements InputManager.InputDeviceListener {
     private static native void nativeMouseAttached(boolean attached);
-    private static native void nativeTouchSettings(boolean classic, int hold, int slop, boolean twoTap, int pan, int zoom, int velocity, boolean verbose);
+    private static native void nativeTouchSettings(boolean classic, int hold, int slop, boolean twoTap, int pan, int zoom, int velocity, int delay, boolean verbose);
     /** Intent extra: true keeps the whole interface on the top screen, as upstream. */
     public static final String EXTRA_SINGLE = "single";
     private ThorScreens screens;
@@ -43,7 +43,7 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
             nativeTouchSettings(getIntent().getBooleanExtra("classic", false),
                     getIntent().getIntExtra("hold", 300), getIntent().getIntExtra("slop", 100),
                     getIntent().getBooleanExtra("twoTap", true), getIntent().getIntExtra("pan", 100),
-                    getIntent().getIntExtra("zoom", 100), getIntent().getIntExtra("velocity", 100),
+                    getIntent().getIntExtra("zoom", 100), getIntent().getIntExtra("velocity", 100), getIntent().getIntExtra("boxDelay", 170),
                     getIntent().getBooleanExtra("verbose", false));
         } catch (UnsatisfiedLinkError ignored) {}
         if (getIntent().getBooleanExtra("rail", true)) {

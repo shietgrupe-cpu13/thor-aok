@@ -44,6 +44,11 @@ final class ShortcutRail extends FrameLayout {
         t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setBackground(MedievalStyle.surface(activity,R.drawable.launcher_wood,true)); return t;
     }
+    private String shortName(int n) {
+        String[] names={"Cancel","Villager","Army","Town Ctr","Find","Menu","Objectives","Tech tree",
+                "Group 1","Group 2","Group 3","Group 4"};
+        return names[n];
+    }
     private void rebuild() {
         removeAllViews(); scroll=null;
         panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
@@ -64,7 +69,8 @@ final class ShortcutRail extends FrameLayout {
             scroll.addView(list);
             for (int n=0;n<ControlSettings.SHORTCUTS.length;n++) {
                 if ((keys & (1<<n))==0) continue;
-                final int k=n; TextView button=key(ControlSettings.SHORTCUTS[n],false);
+                final int k=n; TextView button=key(shortName(n),false);
+                button.setContentDescription(ControlSettings.SHORTCUTS[n]);
                 LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,scaled(30));
                 bp.setMargins(dp(2),dp(1),dp(2),dp(1)); list.addView(button,bp);
                 button.setOnClickListener(v -> invoke(k,false));

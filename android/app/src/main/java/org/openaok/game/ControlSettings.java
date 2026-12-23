@@ -23,6 +23,7 @@ final class ControlSettings {
         i.putExtra("pan", p.getInt("pan", 100));
         i.putExtra("zoom", p.getInt("zoom", 100));
         i.putExtra("velocity", p.getInt("velocity", 100));
+        i.putExtra("boxDelay", p.getInt("boxDelay", 170));
         i.putExtra("verbose", p.getBoolean("verbose", false));
         i.putExtra(GameActivity.EXTRA_SINGLE, p.getBoolean("single", false));
     }

@@ -20,9 +20,19 @@ int main() {
     assert(g.Up(1, 20, 0, 400, 8).action == Action::None);
     // Slow deliberate drags select immediately, with no hold timer.
     g.Down(1, 0, 0, false, 410);
-    assert(g.Move(1, 20, 0, 8, false, 510, 900).action == Action::BoxStart);
+    assert(g.Move(1, 20, 0, 8, false, 510, 900).action == Action::None);
+    assert(g.Hold().action == Action::BoxStart);
     assert(g.Move(1, 35, 4, 8, false, 520, 900).action == Action::BoxMove);
     assert(g.Up(1, 35, 4, 530, 8).action == Action::BoxEnd);
+    // A slow drag released before the delay must not issue a tap.
+    g.Down(1, 0, 0, false, 540);
+    assert(g.Move(1, 20, 0, 8, false, 640, 900).action == Action::None);
+    assert(g.Up(1, 20, 0, 650, 8).action == Action::None);
+    // A stationary hold followed by a drag also selects.
+    g.Down(1, 0, 0, false, 660);
+    assert(g.Hold().action == Action::Hold);
+    assert(g.Move(1, 20, 0, 8, false, 850, 900).action == Action::BoxStart);
+    g.Cancel();
     g.Down(1, 0, 0, false, 500);
     assert(g.Move(1, 20, 20, 8, true).action == Action::BoxStart);
     assert(g.Up(1, 30, 30, 600, 8).action == Action::BoxEnd);
