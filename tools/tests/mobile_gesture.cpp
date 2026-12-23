@@ -1,6 +1,7 @@
 #include "hal/MobileGesture.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 using HAL::Touch::Action;
 using HAL::Touch::Gesture;
 int main() {
@@ -47,5 +48,26 @@ int main() {
     assert(g.Up(1, 20, 20, 1800, 8).action == Action::None);
     g.Down(1, 0, 0, false, 1900);
     assert(g.Up(1, 50, 50, 1950, 8).action == Action::None);
+    // Both release orders must suppress taps after a moving two-finger gesture.
+    for (int first : {1, 2}) {
+        g.Down(1, 0, 0, true, 2000);
+        g.Down(2, 40, 0, true, 2010);
+        assert(g.Move(1, 20, 0, 8).action == Action::Pinch);
+        assert(g.Move(1, 0, 0, 8).action == Action::Pinch);
+        assert(g.Up(first, first == 1 ? 0 : 40, 0, 2050, 8).action == Action::None);
+        assert(g.Up(3-first, first == 1 ? 40 : 0, 0, 2060, 8).action == Action::None);
+        g.Down(1, 0, 0, true, 2100);
+        g.Down(2, 40, 0, true, 2110);
+        assert(g.Up(first, first == 1 ? 0 : 40, 0, 2130, 8).action == Action::None);
+        assert(g.Up(3-first, first == 1 ? 40 : 0, 0, 2140, 8).action == Action::TwoTap);
+    }
+    // A third finger and a cancelled stream must never commit an aimed command.
+    g.Down(1, 0, 0, true, 2200);
+    g.Down(2, 40, 0, true, 2210);
+    g.Down(3, 80, 0, true, 2220);
+    assert(g.Up(2, 40, 0, 2230, 8).action == Action::None);
+    assert(g.Up(1, 0, 0, 2240, 8).action == Action::None);
+    g.Cancel();
+    assert(g.Up(3, 80, 0, 2250, 8).action == Action::None);
     std::puts("Touch gesture checks passed");
 }

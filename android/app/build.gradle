@@ -9,6 +9,8 @@ plugins {
 // plays from is prepare_data.py's, which the folder's version.txt must match.
 def repoRoot = file("$rootDir/..")
 def smokeBuild = System.getenv('OPENAOK_SMOKE') == '1'
+def releaseVersion = new Properties()
+file("$rootDir/release.properties").withInputStream { releaseVersion.load(it) }
 def dataVersion = (new File(repoRoot, 'tools/data/prepare_data.py').text =~ /(?m)^STAMP_VERSION = (\d+)/)[0][1]
 
 // Signed with the release key when one is given -- GitHub's build passes it in
@@ -29,9 +31,9 @@ android {
                 (System.getenv('OPENAOK_GIT_SHA') ?: 'local').take(8) : 'de.harmssi.thoraok')
         minSdk 29
         targetSdk 36
-        // Minutes since 1970: a later build always installs over an earlier.
-        versionCode((int) (System.currentTimeMillis() / 60000L))
-        versionName(System.getenv('OPENAOK_VERSION') ?: 'dev')
+        // CI supplies a monotonically increasing build number.
+        versionCode((System.getenv('OPENAOK_VERSION_CODE') ?: releaseVersion.getProperty('versionCodeBase')).toInteger())
+        versionName(System.getenv('OPENAOK_VERSION') ?: releaseVersion.getProperty('versionName') + '-dev')
         buildConfigField 'int', 'DATA_VERSION', dataVersion
         buildConfigField 'boolean', 'SMOKE', smokeBuild.toString()
         buildConfigField 'String', 'GIT_SHA', '"' + (System.getenv('OPENAOK_GIT_SHA') ?: 'local') + '"'
@@ -108,6 +110,17 @@ def converterScripts = tasks.register("converterScripts", Sync) {
 }
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/converterAssets"))
 tasks.named("preBuild").configure { dependsOn(converterScripts) }
+
+// Ship attribution and license texts with the launcher.
+def legalAssets = tasks.register("legalAssets", Sync) {
+    from(new File(repoRoot, 'LICENSE'))
+    from(new File(repoRoot, 'NOTICE'))
+    from(new File(repoRoot, 'THIRD_PARTY_NOTICES.md'))
+    from(new File(repoRoot, 'LICENSES')) { into 'LICENSES' }
+    into(layout.buildDirectory.dir('generated/legalAssets/legal'))
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/legalAssets'))
+tasks.named('preBuild').configure { dependsOn(legalAssets) }
 
 android.testOptions.unitTests.includeAndroidResources = true
 dependencies {

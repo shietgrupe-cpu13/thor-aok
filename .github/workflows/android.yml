@@ -106,7 +106,10 @@ jobs:
           OPENAOK_KEY_PASSWORD: ${{ secrets.OPENAOK_SIGNING_PASSWORD }}
           OPENAOK_KEY_ALIAS: openaok
         run: |
-          export OPENAOK_VERSION="next-$(git rev-parse --short=12 HEAD)"
+          base=$(sed -n 's/^versionCodeBase=//p' release.properties)
+          version=$(sed -n 's/^versionName=//p' release.properties)
+          export OPENAOK_VERSION_CODE=$((base + GITHUB_RUN_NUMBER))
+          export OPENAOK_VERSION="${version}+${GITHUB_RUN_NUMBER}"
           export OPENAOK_GIT_SHA="$(git rev-parse HEAD)"
           ./gradlew assembleRelease --no-daemon --max-workers=4
           ccache --show-stats
@@ -116,6 +119,9 @@ jobs:
           python3 tools/verify_android_apk.py "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > signing.txt
           cat signing.txt
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            grep -F "Signer #1 certificate SHA-256 digest: 12c8dba831c1792a52dbbc004ef2959fa12d2f5c24fa58c1da40b505ae22060a" signing.txt
+          fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > apk-badging.txt
           grep -F "native-code: 'arm64-v8a'" apk-badging.txt
           mkdir -p dist
@@ -132,7 +138,10 @@ jobs:
           OPENAOK_KEY_ALIAS: openaok
         run: |
           export OPENAOK_SMOKE=1
-          export OPENAOK_VERSION="smoke-$(git rev-parse --short=12 HEAD)"
+          base=$(sed -n 's/^versionCodeBase=//p' release.properties)
+          version=$(sed -n 's/^versionName=//p' release.properties)
+          export OPENAOK_VERSION_CODE=$((base + GITHUB_RUN_NUMBER))
+          export OPENAOK_VERSION="${version}+${GITHUB_RUN_NUMBER}.smoke"
           export OPENAOK_GIT_SHA="$(git rev-parse HEAD)"
           ./gradlew assembleRelease --no-daemon --max-workers=4
           mkdir -p ../smoke-dist

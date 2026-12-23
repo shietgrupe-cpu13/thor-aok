@@ -30,6 +30,7 @@ public class LauncherInteractionTest {
         return null;
     }
     @Test public void playRequiresDataAndButtonsOpenTheirDestinations() throws Exception {
+        ReleaseInfo.accept(RuntimeEnvironment.getApplication());
         File base = RuntimeEnvironment.getApplication().getFilesDir();
         File game = new File(base,"game"); CopyActivity.removeTree(game);
         CopyActivity first = Robolectric.buildActivity(CopyActivity.class).setup().get();
@@ -51,6 +52,32 @@ public class LauncherInteractionTest {
         Intent intent = org.robolectric.Shadows.shadowOf(second).getNextStartedActivity();
         assertEquals(GameActivity.class.getName(),intent.getComponent().getClassName());
         CopyActivity.removeTree(game);
+    }
+    @Test public void termsAreAcceptedOnceAndSetupIsOffered() {
+        android.content.Context context = RuntimeEnvironment.getApplication();
+        context.getSharedPreferences("release-consent", 0).edit().clear().commit();
+        CopyActivity first = Robolectric.buildActivity(CopyActivity.class).setup().get();
+        android.app.AlertDialog terms = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertTrue(terms.isShowing());
+        assertFalse(ReleaseInfo.accepted(context));
+        terms.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        assertTrue(ReleaseInfo.accepted(context));
+        android.app.AlertDialog setup = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotSame(terms, setup);
+        setup.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+        first.finish();
+        CopyActivity second = Robolectric.buildActivity(CopyActivity.class).setup().get();
+        assertFalse(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertTrue(ReleaseInfo.accepted(context));
+        second.finish();
+    }
+    @Test public void creditsRemainAvailableAfterAcceptance() {
+        ReleaseInfo.accept(RuntimeEnvironment.getApplication());
+        CopyActivity activity = Robolectric.buildActivity(CopyActivity.class).setup().get();
+        View credits = find(activity.getWindow().getDecorView(), "About and credits");
+        assertNotNull(credits);
+        credits.performClick();
+        assertTrue(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing());
     }
     @Test public void railCanCollapseAndExpand() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

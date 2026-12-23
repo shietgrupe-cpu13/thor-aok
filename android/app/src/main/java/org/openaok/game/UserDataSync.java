@@ -19,12 +19,21 @@ final class UserDataSync {
     private final Context context;
     private final SharedPreferences prefs;
     private final Uri tree;
+    private final File base;
 
     private UserDataSync(Context context) {
         this.context = context;
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String saved = prefs.getString("tree", "");
         tree = saved.isEmpty() ? null : Uri.parse(saved);
+        base = context.getFilesDir();
+    }
+    // Allows the isolated Android smoke test to exercise the same document operations.
+    UserDataSync(Context context, Uri tree, File base, SharedPreferences prefs) {
+        this.context = context;
+        this.tree = tree;
+        this.base = base;
+        this.prefs = prefs;
     }
     static boolean configured(Context c) {
         return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("tree", "").isEmpty();
@@ -228,11 +237,10 @@ final class UserDataSync {
             default: return false;
         }
     }
-    private void run() throws IOException {
+    void run() throws IOException {
         if (tree == null) return;
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         if (!"OpenAoK".equalsIgnoreCase(displayName(root))) root = directory(root, "OpenAoK");
-        File base = context.getFilesDir();
         for (String category : new String[]{"SaveGame", "Scenario", "AI", "Campaign", "Profile", "Logs"}) {
             Uri dir = directory(root, category);
             Map<String, Entry> docs = children(dir);

@@ -77,6 +77,11 @@ public class CopyActivity extends Activity {
         } else {
             show(getString(R.string.launch_need), false);
         }
+        if (!ReleaseInfo.accepted(this)) {
+            ReleaseInfo.firstLaunch(this, () -> {
+                if (!UserDataSync.configured(this)) offerDocumentsSetup();
+            });
+        }
     }
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -166,6 +171,10 @@ public class CopyActivity extends Activity {
         userData.setOnClickListener(v -> manageUserData());
         layout.addView(userData);
         layout.addView(diagnostics);
+        Button credits = new Button(this);
+        credits.setText("About and credits");
+        credits.setOnClickListener(v -> ReleaseInfo.credits(this));
+        layout.addView(credits);
         setContentView(scroll);
     }
 
@@ -442,6 +451,12 @@ public class CopyActivity extends Activity {
         try { startActivityForResult(pick, kUserData); }
         catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }
     }
+    private void offerDocumentsSetup() {
+        new android.app.AlertDialog.Builder(this).setTitle("Set up Documents/OpenAoK")
+                .setMessage("Choose your Documents folder to create OpenAoK inside it for editable saves, scenarios, AI, mods and logs. You can set this up later.")
+                .setPositiveButton("Choose Documents", (d, w) -> chooseUserData())
+                .setNegativeButton("Later", null).show();
+    }
     private void manageUserData() {
         if (syncing || importing) return;
         if (!UserDataSync.configured(this)) { chooseUserData(); return; }
@@ -469,6 +484,7 @@ public class CopyActivity extends Activity {
                 choose.setEnabled(true);
                 show(failure == null ? (playable ? getString(R.string.launch_ready) : getString(R.string.launch_need))
                         : "Player file sync failed. " + failure, playable);
+                if (failure != null) Diagnostics.stage(this, "Player file sync failed");
                 if (launch && failure == null && playable) launchGame();
             });
         }, "Player file sync").start();

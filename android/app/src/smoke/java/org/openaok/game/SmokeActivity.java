@@ -8,6 +8,13 @@ import android.os.Bundle;
 public final class SmokeActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if ("sync".equals(getIntent().getStringExtra("test"))) {
+            new Thread(() -> {
+                SmokeSyncTest.run(this);
+                runOnUiThread(this::finish);
+            }, "Document sync smoke test").start();
+            return;
+        }
         startActivity(new Intent(this, ConvertActivity.class).putExtra("smokeSource", true));
         finish();
     }

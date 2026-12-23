@@ -15,6 +15,12 @@ def main():
         bad_entry = apk.testzip()
         if bad_entry:
             raise SystemExit(f"Corrupt APK entry: {bad_entry}")
+        notices = {"assets/legal/LICENSE", "assets/legal/NOTICE",
+                   "assets/legal/THIRD_PARTY_NOTICES.md", "assets/legal/LICENSES/LGPL-2.1.txt",
+                   "assets/legal/LICENSES/GPL-3.0.txt"}
+        missing_notices = notices.difference(apk.namelist())
+        if missing_notices:
+            raise SystemExit(f"Missing bundled notices: {sorted(missing_notices)}")
         libraries = [
             name for name in apk.namelist()
             if re.fullmatch(r"lib/[^/]+/[^/]+\.so", name)
