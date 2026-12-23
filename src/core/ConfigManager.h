@@ -7,6 +7,7 @@
 #include <vector>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <nlohmann/json.hpp>
 #include "core/FixedPoint.h"
 #include "core/Rules.h"
@@ -961,6 +962,26 @@ public:
     // The archive entry holding a random map script, or 0. Named by its
     // letters, case aside: random_map.def's "BlackForest" is the lobby's
     // "Black Forest".
+    // Older converted terrain tables may omit the script index. Recover it
+    // from the random_map.def listing in the user's existing game archive.
+    void LoadRmsIndex(const std::string& header) {
+        const auto begin = header.find("/*");
+        const auto end = header.find("*/", begin == std::string::npos ? 0 : begin + 2);
+        if (begin == std::string::npos || end == std::string::npos) return;
+        std::istringstream lines(header.substr(begin + 2, end - begin - 2));
+        std::string line;
+        while (std::getline(lines, line)) {
+            std::istringstream fields(line);
+            std::string name;
+            uint32_t id = 0;
+            if (!(fields >> name >> id) || id == 0) continue;
+            const auto dot = name.rfind('.');
+            if (dot == std::string::npos || ScriptKey(name.substr(dot + 1)) != "rms") continue;
+            const auto key = ScriptKey(name.substr(0, dot));
+            if (!key.empty()) rms_script_ids.emplace(key, id);
+        }
+    }
+
     uint32_t RmsScriptId(const std::string& script_name) const {
         auto it = rms_script_ids.find(ScriptKey(script_name));
         return it == rms_script_ids.end() ? 0u : it->second;

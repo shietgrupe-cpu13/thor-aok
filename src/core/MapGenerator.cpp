@@ -403,6 +403,25 @@ void MapGenerator::SetUpLayers(Physics::Grid& grid) {
 
 namespace {
 
+// Some older conversions lack the Gaia table. The unit rules retain the
+// gatherable stockpile, so existing installations can still use their maps.
+ConfigManager::GaiaObject ResourceWorth(int unit_id) {
+    if (const auto* gaia = ConfigManager::Get().GetGaiaObject(unit_id)) return *gaia;
+    ConfigManager::GaiaObject result;
+    const auto* rules = Rules::Unit(unit_id);
+    if (!rules) return result;
+    for (int i = 0; i < rules->storage_count; ++i) {
+        const auto& store = rules->storage[i];
+        if (store.mode != Rules::StorageMode::Gatherable || store.amount.value <= 0) continue;
+        const auto type = Rules::StockpileOf(store.resource);
+        if (type == ResourceType::COUNT) continue;
+        result.resource = static_cast<int>(type);
+        result.amount = store.amount.ToInt();
+        break;
+    }
+    return result;
+}
+
 // Plants the tree its ground carries on each of `tiles` (the terrain's tree
 // unit), blocking the tile and holding the dat's wood, and notes it in
 // `trees`, a tree entity per tile.
@@ -414,7 +433,7 @@ void PlantTrees(Physics::Grid& grid, entt::registry& registry, Random& rng,
         if (art.tree_unit_id < 0) continue;
         const ConfigManager::ObjectArt tree = cfg.GetObjectArt(art.tree_unit_id);
         if (!tree.Valid()) continue;
-        const ConfigManager::GaiaObject* wood = cfg.GetGaiaObject(art.tree_unit_id);
+        const auto wood = ResourceWorth(art.tree_unit_id);
         grid.GetTileMut(x, y).has_tree = true;
         grid.SetWalkable(x, y, false);
         auto entity = registry.create();
@@ -424,11 +443,11 @@ void PlantTrees(Physics::Grid& grid, entt::registry& registry, Random& rng,
                 .previous_position = {Core::Fixed32(x), Core::Fixed32(y)}
             });
         MapGenerator::PlaceMapObject(registry, entity, tree, rng);
-        if (wood && wood->resource >= 0) {
+        if (wood.resource >= 0) {
             registry.emplace<ECS::Components::Resource>(entity,
                 ECS::Components::Resource{
-                    .type = static_cast<ResourceType>(wood->resource),
-                    .current_amount = wood->amount,
+                    .type = static_cast<ResourceType>(wood.resource),
+                    .current_amount = wood.amount,
                 });
         }
         trees[static_cast<size_t>(y) * static_cast<size_t>(grid.GetWidth()) + static_cast<size_t>(x)] = entity;
@@ -613,7 +632,7 @@ std::vector<std::pair<int, int>> MapGenerator::GenerateFromScript(
             // Looked up by the unit id the script names.
             const ConfigManager::ObjectArt art = cfg.GetObjectArt(unit_id);
             if (!art.Valid()) continue;
-            const ConfigManager::GaiaObject* worth = cfg.GetGaiaObject(unit_id);
+            const auto worth = ResourceWorth(unit_id);
 
             // A script groups objects only when it says so (gold and stone a
             // tight rosette, sheep and deer a loose herd); otherwise each
@@ -759,11 +778,11 @@ std::vector<std::pair<int, int>> MapGenerator::GenerateFromScript(
                     }
                     // What it is worth, straight from the Gaia unit table: a
                     // gold mine holds 800, a forage bush 125, a boar 340.
-                    if (worth && worth->resource >= 0) {
+                    if (worth.resource >= 0) {
                         registry.emplace<ECS::Components::Resource>(entity,
                             ECS::Components::Resource{
-                                .type = static_cast<ResourceType>(worth->resource),
-                                .current_amount = worth->amount,
+                                .type = static_cast<ResourceType>(worth.resource),
+                                .current_amount = worth.amount,
                             });
                     }
                 }
@@ -975,11 +994,11 @@ std::vector<std::pair<int, int>> Core::MapGenerator::GenerateProcedural(Physics:
     Core::Random art_rng(static_cast<uint64_t>(seed) + 0x415254u);
     auto place_object = [&](entt::entity entity, const Core::ConfigManager::ObjectArt& art) {
         PlaceMapObject(registry, entity, art, art_rng);
-        if (const auto* worth = cfg.GetGaiaObject(art.unit_id);
-            worth && worth->resource >= 0 && worth->amount > 0) {
+        if (const auto worth = ResourceWorth(art.unit_id);
+            worth.resource >= 0 && worth.amount > 0) {
             registry.emplace<ECS::Components::Resource>(entity, ECS::Components::Resource{
-                .type = static_cast<ResourceType>(worth->resource),
-                .current_amount = worth->amount,
+                .type = static_cast<ResourceType>(worth.resource),
+                .current_amount = worth.amount,
             });
         }
     };

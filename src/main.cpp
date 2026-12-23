@@ -229,6 +229,10 @@ bool LoadData() {
     // generation runs a script, and before the window, since --verify
     // generates a map without one.
     HAL::GraphicCache::Get().OpenGameData("../assets/original/Data/gamedata.drs");
+    std::string map_index;
+    if (HAL::GraphicCache::Get().ReadGameDataText(54000, map_index)) {
+        Core::ConfigManager::Get().LoadRmsIndex(map_index);
+    }
     return true;
 }
 
