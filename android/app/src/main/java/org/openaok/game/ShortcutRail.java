@@ -25,8 +25,7 @@ final class ShortcutRail extends FrameLayout {
             try { now = ThorBridge.worldActive(); } catch (UnsatisfiedLinkError ignored) {}
             if (now != active) {
                 active = now; panel.setVisibility(now ? VISIBLE : GONE);
-                if (now) panel.post(() -> move(getPaddingLeft() + fx * Math.max(0, getWidth()-getPaddingLeft()-getPaddingRight()-panel.getWidth()),
-                        getPaddingTop() + fy * Math.max(0, getHeight()-getPaddingTop()-getPaddingBottom()-panel.getHeight())));
+                if (now) requestLayout();
             }
             postDelayed(this, 250);
         }
@@ -37,7 +36,7 @@ final class ShortcutRail extends FrameLayout {
         keys = i.getIntExtra("keys", ControlSettings.DEFAULT_KEYS);
         opacity = Math.max(30, Math.min(100, i.getIntExtra("opacity", 85)));
         size = Math.max(75, Math.min(150, position.getInt("size", i.getIntExtra("size", 100))));
-        fx = position.getFloat("x", 0); fy = position.getFloat("y", .25f);
+        fx = fraction(position.getFloat("x", 0)); fy = fraction(position.getFloat("y", .25f));
         collapsed = position.getBoolean("collapsed", false);
         setFocusable(false); Immersive.padInsets(this, false); rebuild();
     }
@@ -59,11 +58,11 @@ final class ShortcutRail extends FrameLayout {
         removeAllViews();
         panel = new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(background()); panel.setAlpha(opacity / 100f);
-        addView(panel, new FrameLayout.LayoutParams(scaled(collapsed ? 76 : 132), LayoutParams.WRAP_CONTENT));
+        addView(panel, new FrameLayout.LayoutParams(scaled(collapsed ? 68 : 108), LayoutParams.WRAP_CONTENT));
         LinearLayout head = new LinearLayout(activity); panel.addView(head);
         TextView grip = text("≡ Move"); grip.setTextColor(MobileStyle.GOLD);
         grip.setContentDescription("Drag shortcut rail");
-        head.addView(grip, new LinearLayout.LayoutParams(0, scaled(40), 1));
+        head.addView(grip, new LinearLayout.LayoutParams(0, scaled(32), 1));
         grip.setOnTouchListener(new OnTouchListener() {
             float x, y, px, py;
             public boolean onTouch(View v, MotionEvent e) {
@@ -79,24 +78,31 @@ final class ShortcutRail extends FrameLayout {
         });
         TextView toggle = text(collapsed ? "+" : "−"); toggle.setContentDescription("Collapse or expand shortcuts");
         toggle.setTextColor(MobileStyle.GOLD); styleKey(toggle);
-        head.addView(toggle, new LinearLayout.LayoutParams(scaled(32), scaled(40)));
+        head.addView(toggle, new LinearLayout.LayoutParams(scaled(28), scaled(32)));
         toggle.setOnClickListener(v -> { collapsed = !collapsed; savePosition(); rebuild(); });
         if (!collapsed) {
             ScrollView scroll = new ScrollView(activity);
             scroll.setVerticalScrollBarEnabled(true);
             scroll.setScrollbarFadingEnabled(false);
-            int room = getHeight() > 0 ? getHeight() : dp(350);
+            int room = getHeight() > 0 ? getHeight()-getPaddingTop()-getPaddingBottom() : dp(240);
             int count = Integer.bitCount(keys & ((1 << ControlSettings.SHORTCUTS.length)-1));
-            int height = Math.max(scaled(38), Math.min(scaled(38)*count, room-scaled(84)));
+            int rowHeight = scaled(30) + dp(4);
+            int height = Math.max(0, Math.min(rowHeight * Math.min(count, 4),
+                    room - scaled(32) - scaled(24)));
             panel.addView(scroll, new LinearLayout.LayoutParams(-1, height));
             LinearLayout list = new LinearLayout(activity); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);
             for (int n=0; n<ControlSettings.SHORTCUTS.length; n++) {
                 if ((keys & (1 << n)) == 0) continue;
                 final int key = n;
                 TextView button = text(ControlSettings.SHORTCUTS[n]);
+                button.setTextSize(12 * size / 100f);
+                button.setSingleLine(true);
+                button.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                button.setPadding(dp(3), 0, dp(3), 0);
+                button.setContentDescription(ControlSettings.SHORTCUTS[n]);
                 styleKey(button);
-                LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(-1, scaled(38));
-                keyParams.setMargins(dp(4), dp(2), dp(8), dp(2));
+                LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(-1, scaled(30));
+                keyParams.setMargins(dp(3), dp(2), dp(5), dp(2));
                 list.addView(button, keyParams);
                 button.setOnClickListener(v -> invoke(key, false));
                 if (n >= 8) {
@@ -106,7 +112,7 @@ final class ShortcutRail extends FrameLayout {
             }
             TextView resize = text("Resize ↕"); resize.setTextColor(MobileStyle.MUTED);
             resize.setContentDescription("Drag to resize shortcut rail");
-            panel.addView(resize, new LinearLayout.LayoutParams(-1, scaled(32)));
+            panel.addView(resize, new LinearLayout.LayoutParams(-1, scaled(24)));
             resize.setOnTouchListener(new OnTouchListener() {
                 float start; int original;
                 public boolean onTouch(View v, MotionEvent e) {
@@ -120,7 +126,15 @@ final class ShortcutRail extends FrameLayout {
             });
         }
         panel.setVisibility(active ? VISIBLE : GONE);
-        panel.post(() -> move(fx * Math.max(0, getWidth()-panel.getWidth()), fy * Math.max(0, getHeight()-panel.getHeight())));
+        requestLayout();
+    }
+    private static float fraction(float n) { return Float.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0; }
+    private int travelX() { return Math.max(0, getWidth()-getPaddingLeft()-getPaddingRight()-panel.getWidth()); }
+    private int travelY() { return Math.max(0, getHeight()-getPaddingTop()-getPaddingBottom()-panel.getHeight()); }
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (panel != null && panel.getVisibility() == VISIBLE)
+            move(getPaddingLeft() + fx * travelX(), getPaddingTop() + fy * travelY());
     }
     private void move(float x, float y) {
         int left=getPaddingLeft(), top=getPaddingTop();
@@ -128,8 +142,8 @@ final class ShortcutRail extends FrameLayout {
         panel.setY(Math.max(top, Math.min(y, Math.max(top, getHeight()-getPaddingBottom()-panel.getHeight()))));
     }
     private void savePosition() {
-        fx = (panel.getX()-getPaddingLeft())/Math.max(1, getWidth()-getPaddingLeft()-getPaddingRight()-panel.getWidth());
-        fy = (panel.getY()-getPaddingTop())/Math.max(1, getHeight()-getPaddingTop()-getPaddingBottom()-panel.getHeight());
+        fx = fraction((panel.getX()-getPaddingLeft())/Math.max(1, travelX()));
+        fy = fraction((panel.getY()-getPaddingTop())/Math.max(1, travelY()));
         position.edit().putFloat("x", fx).putFloat("y", fy).putBoolean("collapsed", collapsed).apply();
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {

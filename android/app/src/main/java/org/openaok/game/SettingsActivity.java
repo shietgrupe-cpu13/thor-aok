@@ -38,6 +38,7 @@ public class SettingsActivity extends Activity {
         slider("Gesture tolerance (%)", "slop", 50, 200, 100);
         label("Shortcut rail");
         check("Show shortcut rail", "rail", false);
+        label("Drag the Move header to position the rail. Scroll the shortcuts to see more.");
         slider("Opacity (%)", "opacity", 30, 100, 85);
         slider("Size (%)", "size", 75, 150, 100);
         for (int n = 0; n < ControlSettings.SHORTCUTS.length; n++) {

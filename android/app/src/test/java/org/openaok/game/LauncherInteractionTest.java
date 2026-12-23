@@ -96,4 +96,24 @@ public class LauncherInteractionTest {
         assertNotNull(find(rail,"Cancel / deselect"));
         find(rail,"Cancel / deselect").performClick();
     }
+    @Test public void railCanMoveToEveryScreenEdge() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ShortcutRail rail = new ShortcutRail(activity, new Intent());
+        View grip = find(rail, "≡ Move");
+        View panel = (View) grip.getParent().getParent();
+        panel.setVisibility(View.VISIBLE);
+        int width = 1200, height = 600;
+        rail.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        rail.layout(0, 0, width, height);
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(0, 0, 0, 10, 10, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(0, 10, 2, 10000, 10000, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(0, 20, 1, 10000, 10000, 0);
+        grip.dispatchTouchEvent(down); grip.dispatchTouchEvent(move); grip.dispatchTouchEvent(up);
+        down.recycle(); move.recycle(); up.recycle();
+        assertEquals(width - rail.getPaddingRight(), panel.getX() + panel.getWidth(), 1);
+        assertEquals(height - rail.getPaddingBottom(), panel.getY() + panel.getHeight(), 1);
+        assertEquals(1f, activity.getSharedPreferences("rail-position", 0).getFloat("x", 0), .01f);
+        assertEquals(1f, activity.getSharedPreferences("rail-position", 0).getFloat("y", 0), .01f);
+    }
 }
