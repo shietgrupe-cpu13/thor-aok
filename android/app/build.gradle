@@ -123,28 +123,21 @@ android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/legal
 tasks.named('preBuild').configure { dependsOn(legalAssets) }
 
 android.testOptions.unitTests.includeAndroidResources = true
-configurations { robolectricSdks }
+configurations { robolectricSdk34; robolectricSdk36 }
 def testSdkDirectory = layout.buildDirectory.dir('robolectric-sdks')
 def prepareTestSdks = tasks.register('prepareRobolectricSdks', Copy) {
-    from configurations.robolectricSdks
+    from configurations.robolectricSdk34
+    from configurations.robolectricSdk36
     into testSdkDirectory
-    doLast {
-        println "Robolectric SDK files: ${destinationDir.list()?.join(', ')}"
-    }
 }
 android.testOptions.unitTests.all {
     // Resolve Android runtimes through Gradle's cached Maven dependencies.
     dependsOn prepareTestSdks
     systemProperty 'robolectric.dependency.dir', testSdkDirectory.get().asFile.absolutePath
-    testLogging {
-        exceptionFormat = 'full'
-        showStandardStreams = true
-    }
 }
 dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.16.1"
-    robolectricSdks("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") { transitive = false }
-    robolectricSdks("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7") { transitive = false }
-    robolectricSdks("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7") { transitive = false }
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") { transitive = false }
+    robolectricSdk36("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7") { transitive = false }
 }
