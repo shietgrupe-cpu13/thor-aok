@@ -109,9 +109,9 @@ public class LauncherInteractionTest {
         android.view.MotionEvent outside=android.view.MotionEvent.obtain(0,0,0,10,10,0);
         assertFalse(rail.dispatchTouchEvent(outside)); outside.recycle();
         android.view.MotionEvent down=android.view.MotionEvent.obtain(0,0,0,
-                panel.getLeft()+5,panel.getTop()+5,0);
+                panel.getX()+5,panel.getY()+5,0);
         android.view.MotionEvent up=android.view.MotionEvent.obtain(0,20,1,
-                panel.getLeft()+5,panel.getTop()+5,0);
+                panel.getX()+5,panel.getY()+5,0);
         assertTrue(rail.dispatchTouchEvent(down)); assertTrue(rail.dispatchTouchEvent(up));
         down.recycle(); up.recycle();
         rail.setWorldVisible(false);
