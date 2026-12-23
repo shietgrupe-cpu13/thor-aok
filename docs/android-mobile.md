@@ -32,3 +32,15 @@ before activation.
 The isolated smoke APK includes a test activity for running the same converter
 against private staged test data. This activity and debuggable access are absent
 from the production APK. SAF selection still requires a device interaction.
+
+Use Manage Documents/OpenAoK in the launcher to select the Android Documents
+folder or its OpenAoK subfolder. The launcher creates OpenAoK when necessary
+and syncs saves, recordings, scenarios, AI, campaigns, profiles and diagnostics
+before play and after returning. Mods are stored in a separate editable folder.
+The upstream engine does not currently load arbitrary mods from that folder.
+
+Synchronization preserves both versions when a file changed on both sides.
+Conflict copies retain the original extension. Files deleted on one side can
+be restored from the other side. Remove both copies to delete a synced file.
+Logs are exported from the app. Stop syncing in the launcher to revoke the
+folder grant without deleting either copy.

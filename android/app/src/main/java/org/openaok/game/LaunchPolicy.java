@@ -2,6 +2,14 @@ package org.openaok.game;
 
 /** The Play action requires both a matching marker and the engine's rules file. */
 final class LaunchPolicy {
+    enum SyncAction { NONE, DOWNLOAD, UPLOAD, CONFLICT }
+    static SyncAction syncAction(String local, String remote, String previous, boolean exportOnly) {
+        if (local.equals(remote)) return SyncAction.NONE;
+        if (local.isEmpty()) return exportOnly ? SyncAction.NONE : SyncAction.DOWNLOAD;
+        if (remote.isEmpty() || exportOnly || remote.equals(previous)) return SyncAction.UPLOAD;
+        if (local.equals(previous)) return SyncAction.DOWNLOAD;
+        return SyncAction.CONFLICT;
+    }
     static boolean convertedPackage(java.util.Set<String> names) {
         return names.contains("manifest.txt") && names.contains("version.txt");
     }

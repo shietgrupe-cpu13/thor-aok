@@ -45,7 +45,9 @@ import java.util.zip.CRC32;
 public class CopyActivity extends Activity {
     private static final int kChooseFolder = 1;
     private static final int kChooseHd = 2;
+    private static final int kUserData = 3;
     private boolean importing;
+    private boolean syncing, gameLaunched;
     // The name android/package.py gives the folder, looked for inside the one
     // chosen if that is not it.
     private static final String kFolderName = "OpenAoK-data";
@@ -159,6 +161,10 @@ public class CopyActivity extends Activity {
         settings.setText("Touch and shortcut settings");
         settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         layout.addView(settings);
+        Button userData = new Button(this);
+        userData.setText("Manage Documents/OpenAoK");
+        userData.setOnClickListener(v -> manageUserData());
+        layout.addView(userData);
         layout.addView(diagnostics);
         setContentView(scroll);
     }
@@ -183,6 +189,13 @@ public class CopyActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == kUserData) {
+            try {
+                UserDataSync.configure(this, data.getData(), data.getFlags());
+                syncUserData(false);
+            } catch (IOException e) { status.setText(e.getMessage()); }
+            return;
+        }
         if (request == kChooseHd) {
             // A converted package can be selected in either picker.
             try {
@@ -409,13 +422,65 @@ public class CopyActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (syncing) return;
+        if (gameLaunched) {
+            gameLaunched = false;
+            if (UserDataSync.configured(this)) { syncUserData(false); return; }
+        }
         if (status != null && !importing && installedVersion() == BuildConfig.DATA_VERSION)
             show(getString(R.string.launch_ready), true);
     }
 
+    private void chooseUserData() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            pick.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(
+                    "com.android.externalstorage.documents", "primary:Documents"));
+        }
+        try { startActivityForResult(pick, kUserData); }
+        catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }
+    }
+    private void manageUserData() {
+        if (syncing || importing) return;
+        if (!UserDataSync.configured(this)) { chooseUserData(); return; }
+        new android.app.AlertDialog.Builder(this).setTitle("Documents/OpenAoK")
+                .setItems(new String[]{"Sync now", "Change folder", "Stop syncing"}, (d, which) -> {
+                    if (which == 0) syncUserData(false);
+                    else if (which == 1) chooseUserData();
+                    else UserDataSync.disable(this);
+                }).setNegativeButton("Cancel", null).show();
+    }
+    private void syncUserData(boolean launch) {
+        if (syncing || importing) return;
+        syncing = true;
+        play.setEnabled(false); choose.setEnabled(false); convert.setEnabled(false);
+        bar.setIndeterminate(true); bar.setVisibility(View.VISIBLE);
+        status.setText("Syncing player files with OpenAoK…");
+        new Thread(() -> {
+            String error = null;
+            try { UserDataSync.sync(this); }
+            catch (IOException | RuntimeException e) { error = e.getMessage(); }
+            final String failure = error;
+            runOnUiThread(() -> {
+                syncing = false; bar.setIndeterminate(false);
+                boolean playable = installedVersion() == BuildConfig.DATA_VERSION;
+                choose.setEnabled(true);
+                show(failure == null ? (playable ? getString(R.string.launch_ready) : getString(R.string.launch_need))
+                        : "Player file sync failed. " + failure, playable);
+                if (launch && failure == null && playable) launchGame();
+            });
+        }, "Player file sync").start();
+    }
     private void play() {
         if (!LaunchPolicy.playable(installedVersion(), BuildConfig.DATA_VERSION,
                 new File(game(), "assets/extracted_data/rules.json").isFile())) return;
+        if (syncing || importing) return;
+        if (UserDataSync.configured(this)) { syncUserData(true); return; }
+        launchGame();
+    }
+    private void launchGame() {
         File runDirectory = new File(game(), "build");
         if (!runDirectory.isDirectory() && !runDirectory.mkdirs()) {
             status.setText("Could not create the game working directory.");
@@ -423,6 +488,7 @@ public class CopyActivity extends Activity {
         }
         Intent intent = new Intent(this, GameActivity.class);
         ControlSettings.attach(this, intent);
+        gameLaunched = true;
         startActivity(intent);
     }
 }

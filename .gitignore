@@ -38,3 +38,6 @@ __pycache__/
 /docs/.vitepress/cache/
 /docs/.vitepress/dist/
 /dist/
+
+# Local Android signing key and protected password
+/.signing/
