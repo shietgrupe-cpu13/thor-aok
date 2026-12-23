@@ -32,6 +32,12 @@ jobs:
     needs: host-checks
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +50,17 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;35.0.0 ndk;28.2.13676358 cmake;3.31.6'
+      - name: Install compiler cache
+        run: |
+          command -v ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+          ccache --max-size 500M
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ${{ runner.os }}-android-arm64-ndk28-${{ hashFiles('android/fetch_deps.sh', 'android/app/build.gradle', '**/CMakeLists.txt', '**/*.cmake') }}-${{ github.event.pull_request.head.sha || github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-android-arm64-ndk28-${{ hashFiles('android/fetch_deps.sh', 'android/app/build.gradle', '**/CMakeLists.txt', '**/*.cmake') }}-
       - name: Fetch and verify native dependencies
         run: bash android/fetch_deps.sh
       - name: Build release APK with debug signing
@@ -51,6 +68,7 @@ jobs:
         run: |
           export OPENAOK_VERSION="next-$(git rev-parse --short=12 HEAD)"
           ./gradlew assembleRelease --no-daemon --max-workers=4
+          ccache --show-stats
       - name: Verify APK
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
