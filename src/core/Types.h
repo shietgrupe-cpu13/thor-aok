@@ -57,6 +57,13 @@ enum class TerrainType : uint8_t {
     Stone1,
     Stone2,
     Ice,
+    Snow,
+    DirtSnow,
+    GrassSnow,
+    Jungle,
+    Bamboo,
+    PineForest,
+    SnowForest,
     COUNT
 };
 

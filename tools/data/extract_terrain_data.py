@@ -95,6 +95,13 @@ ENGINE_TERRAIN = {
     'Stone1':       24,   # Road
     'Stone2':       25,   # Road 2
     'Ice':          26,
+    'Snow':         32,
+    'DirtSnow':     33,
+    'GrassSnow':    34,
+    'Jungle':       17,
+    'Bamboo':       18,
+    'PineForest':   19,
+    'SnowForest':   21,
 }
 
 # A terrain's vegetation is stored beside sparse decoration -- cacti dotted on

@@ -4,6 +4,7 @@
 #include "Widgets.h"
 #include "audio/InterfaceSounds.h"
 #include "core/ConfigManager.h"
+#include "core/Civilizations.h"
 #include "core/Hotkeys.h"
 #include "core/Rules.h"
 #include "core/Strings.h"
@@ -54,7 +55,6 @@ constexpr int kPlayerSuffix = 20126;      // " (Player)"
 constexpr int kAllySuffix = 20127;        // " (Ally)"
 constexpr int kResearched = 20128;
 constexpr int kCivDescriptions = 20150;   // one per civ, from 1
-constexpr int kCivNames = 10230;          // the lobby's civ names, from 1
 
 // The fonts, by the game's font ids: 9 Georgia 8 bold,
 // 10 Georgia 9, 11 Georgia 9 bold, 12 Arial Narrow 9, 13 Arial 9.
@@ -64,7 +64,7 @@ constexpr int kFontAge = Text::kGeorgia9B_2;
 constexpr int kFontNode = Text::kArialNarrow9;
 constexpr int kFontLegend = Text::kArial9;
 
-constexpr int kCivCount = 13;
+
 
 // The left panel's controls, per screen size.
 struct Panel {
@@ -187,8 +187,9 @@ void ScrollTo(int x, int y, int w, int h) {
 std::vector<std::string> CivItems(const entt::registry* registry) {
     std::vector<std::string> items;
     const State& s = S();
-    for (int civ = 1; civ <= kCivCount; ++civ) {
-        std::string name = Get(kCivNames + civ);
+    for (int civ = 1; civ <= Core::PlayableCivCount(); ++civ) {
+        std::string name = Get(Core::CivNameId(civ));
+        if (name.empty()) name = Core::Rules::Civ(civ)->name;
         if (registry != nullptr && s.in_game) {
             if (civ == s.player_civ) {
                 name += Get(kPlayerSuffix);
@@ -425,12 +426,20 @@ SDL_Rect ListRect(const Panel& p, int dx, int dy) {
 SDL_Rect FieldOf(const SDL_Rect& d) { return SDL_Rect{d.x, d.y, d.w - kListButtonW - 1, d.h}; }
 SDL_Rect ArrowOf(const SDL_Rect& d) { return SDL_Rect{d.x + d.w - kListButtonW, d.y, kListButtonW, d.h}; }
 // Choice `i` while open, a text panel's line each.
-SDL_Rect ChoiceOf(const SDL_Rect& d, int i) {
-    const int pitch = PanelPitch(kFontPanel);
-    return SDL_Rect{d.x + kListBorder, d.y + d.h + kListBorder + i * pitch, d.w - 2 * kListBorder, pitch};
+// Keep the expanded list on screen at the original text size.
+int ChoiceRows(const SDL_Rect& d, int h) {
+    return std::max(1, (h - d.y - d.h - 2 * kListBorder) / std::max(1, PanelPitch(kFontPanel)));
 }
-SDL_Rect ChoicesOf(const SDL_Rect& d, int count) {
-    return SDL_Rect{d.x, d.y + d.h, d.w, count * PanelPitch(kFontPanel) + 2 * kListBorder};
+SDL_Rect ChoiceOf(const SDL_Rect& d, int i, int h) {
+    const int pitch = PanelPitch(kFontPanel), rows = ChoiceRows(d, h);
+    return SDL_Rect{d.x + (i / rows) * d.w + kListBorder,
+                    d.y + d.h + kListBorder + (i % rows) * pitch,
+                    d.w - 2 * kListBorder, pitch};
+}
+SDL_Rect ChoicesOf(const SDL_Rect& d, int count, int h) {
+    const int rows = ChoiceRows(d, h), columns = (count + rows - 1) / rows;
+    return SDL_Rect{d.x, d.y + d.h, columns * d.w,
+                    std::min(count, rows) * PanelPitch(kFontPanel) + 2 * kListBorder};
 }
 
 void Rect(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
@@ -469,7 +478,7 @@ void DrawButtonPicture(SDL_Renderer* r, const SDL_Rect& button, int frame) {
     SDL_RenderCopy(r, atlas->base, &from, &shown);
 }
 
-void DrawCivList(SDL_Renderer* r, const Theme& theme, const Panel& p, int dx, int dy) {
+void DrawCivList(SDL_Renderer* r, const Theme& theme, const Panel& p, int dx, int dy, int h) {
     const State& s = S();
     const SDL_Color black = {0, 0, 0, 255};
     const SDL_Rect d = ListRect(p, dx, dy);
@@ -489,14 +498,14 @@ void DrawCivList(SDL_Renderer* r, const Theme& theme, const Panel& p, int dx, in
     // Open: the choices on the list's fill (palette index 131), the one under
     // the mouse (or else the current one) framed in the bevel's colours.
     const int count = static_cast<int>(s.civ_items.size());
-    const SDL_Rect all = ChoicesOf(d, count);
+    const SDL_Rect all = ChoicesOf(d, count, h);
     Rect(r, all.x, all.y, all.w, all.h, kListFill);
     int lit = s.shown_civ - 1;
     for (int i = 0; i < count; ++i) {
-        if (Hit(ChoiceOf(d, i), s.mx, s.my)) lit = i;
+        if (Hit(ChoiceOf(d, i, h), s.mx, s.my)) lit = i;
     }
     for (int i = 0; i < count; ++i) {
-        const SDL_Rect c = ChoiceOf(d, i);
+        const SDL_Rect c = ChoiceOf(d, i, h);
         if (i == lit) Bevel2(r, theme, c, false);
         DrawCell(r, kFontPanel, c.x + kPanelInset, c.y, s.civ_items[static_cast<size_t>(i)], black);
     }
@@ -545,7 +554,7 @@ void OpenPregame(int civ) {
     s = State{};
     s.open = true;
     s.in_game = false;
-    s.shown_civ = std::clamp(civ, 1, kCivCount);
+    s.shown_civ = std::clamp(civ, 1, std::max(1, Core::PlayableCivCount()));
     s.civ_items = CivItems(nullptr);
     Rebuild();
 }
@@ -585,7 +594,7 @@ Result HandleEvent(const SDL_Event& e, int w, int h) {
             s.list_open = false;
             Click();
             for (int i = 0; i < static_cast<int>(s.civ_items.size()); ++i) {
-                if (!Hit(ChoiceOf(d, i), s.mx, s.my) || i + 1 == s.shown_civ) continue;
+                if (!Hit(ChoiceOf(d, i, h), s.mx, s.my) || i + 1 == s.shown_civ) continue;
                 // Another civ's tree starts from its left end.
                 s.shown_civ = i + 1;
                 s.scroll_x = 0;
@@ -643,7 +652,7 @@ void Draw(SDL_Renderer* r, const entt::registry* registry, int w, int h) {
         s.fresh = false;
         if (registry != nullptr) {
             ReadPlayer(*registry);
-            s.shown_civ = std::clamp(s.player_civ, 1, kCivCount);
+            s.shown_civ = std::clamp(s.player_civ, 1, std::max(1, Core::PlayableCivCount()));
         }
         s.civ_items = CivItems(registry);
         Rebuild();
@@ -724,7 +733,7 @@ void Draw(SDL_Renderer* r, const entt::registry* registry, int w, int h) {
               Get(kNotAvailable), black);
     DrawPanel(r, kFontPanel, p.label_x + dx, p.label_y + dy, Get(kGameCivilizations), black);
     DrawPanel(r, kFontPanel, p.text_x + dx, p.text_y + dy, Plain(Get(kCivDescriptions + s.shown_civ - 1)), black);
-    DrawCivList(r, theme, p, dx, dy);
+    DrawCivList(r, theme, p, dx, dy, h);
 
     // --- The buttons, last, over everything; they do not scroll.
     DrawButtons(r, theme, w, h);

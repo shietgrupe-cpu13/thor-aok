@@ -4,6 +4,7 @@
 #include "audio/InterfaceSounds.h"
 #include "audio/Music.h"
 #include "core/ConfigManager.h"
+#include "core/Civilizations.h"
 #include "core/Profile.h"
 #include "core/Strings.h"
 #include "hal/Audio.h"
@@ -164,7 +165,10 @@ constexpr int kMapNames = 10875;
 std::vector<std::string> CivNames() {
     std::vector<std::string> names;
     names.push_back(Get(10230));            // Random
-    for (int civ = 1; civ <= 13; ++civ) names.push_back(Get(10230 + civ));
+    for (int civ = 1; civ <= Core::PlayableCivCount(); ++civ) {
+        const auto& label = Get(Core::CivNameId(civ));
+        names.push_back(label.empty() ? Core::Rules::Civ(civ)->name : label);
+    }
     return names;
 }
 
@@ -290,7 +294,7 @@ Core::GameSetup BuildGame(const Setup& s) {
         return static_cast<int>((roll >> 8) % static_cast<uint32_t>(n));
     };
     if (game.map_script.empty()) game.map_script = kScripts[pick(kScriptCount)];
-    auto civ_of = [&](const DropDown& d) { return d.selected == 0 ? 1 + pick(13) : d.selected; };
+    auto civ_of = [&](const DropDown& d) { return d.selected == 0 ? 1 + pick(std::max(1, Core::PlayableCivCount())) : d.selected; };
     auto team_of = [&](const DropDown& d) { return static_cast<Core::TeamId>(d.selected); };
     for (int seat = 1; seat < Core::kMaxPlayers; ++seat) game.players[seat] = Core::PlayerSetup{};
     game.players[1] = Core::PlayerSetup{true, civ_of(s.you.civ), team_of(s.you.team), false,
