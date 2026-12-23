@@ -65,3 +65,11 @@ touch interaction and visual quality still need physical device testing.
 The HD scenario reader detects the additional building-disable slots found in
 the supplied campaigns. This is a parsing check, not proof that every trigger
 or scenario mechanic executes correctly.
+
+A version 12 save produced by the stable host executable was loaded and
+rendered successfully by the integrated host executable. The HD AI script
+check remains failing because the supplied scripts use unsupported UserPatch
+facts, actions and strategic numbers. Some HD research symbols now bind to
+verified DAT technology IDs. The remaining script errors must be resolved
+before claiming complete AI compatibility. The reference also implements
+several of these keywords as no-ops.

@@ -698,7 +698,6 @@ const ThingRow kThings[] = {
     {R("ri-pavise", 494), "Pavise"}, {R("ri-sipahi", 491), "Sipahi"},
     {R("ri-stronghold", 482), "Stronghold"}, {R("ri-chieftains", 463), "Viking Chieftains"},
     {R("ri-great-wall", 462), "Chinese Great Wall"}, {R("ri-greek-fire", 464), "Byzantines Greek Fire"},
-    {R("ri-eagle-warrior", 434), "Elite Eagle Warrior"},
 };
 
 constexpr int kThingCount = static_cast<int>(sizeof(kThings) / sizeof(kThings[0]));
