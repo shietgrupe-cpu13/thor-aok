@@ -149,7 +149,7 @@ public class CopyActivity extends Activity {
         diagnostics.setText("Copy or share diagnostics");
         diagnostics.setOnClickListener(v -> Diagnostics.actions(this));
         convert = new Button(this);
-        convert.setText("Convert Age of Empires II HD folder");
+        convert.setText("Convert game folder (HD or classic)");
         convert.setOnClickListener(v -> {
             try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), kChooseHd); }
             catch (android.content.ActivityNotFoundException e) { status.setText("No folder picker is available."); }

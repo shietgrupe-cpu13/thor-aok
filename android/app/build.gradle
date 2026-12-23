@@ -8,6 +8,7 @@ plugins {
 // it in on first start (CopyActivity). The version of the data this build
 // plays from is prepare_data.py's, which the folder's version.txt must match.
 def repoRoot = file("$rootDir/..")
+def smokeBuild = System.getenv('OPENAOK_SMOKE') == '1'
 def dataVersion = (new File(repoRoot, 'tools/data/prepare_data.py').text =~ /(?m)^STAMP_VERSION = (\d+)/)[0][1]
 
 // Signed with the release key when one is given -- GitHub's build passes it in
@@ -31,6 +32,7 @@ android {
         versionCode((int) (System.currentTimeMillis() / 60000L))
         versionName(System.getenv('OPENAOK_VERSION') ?: 'dev')
         buildConfigField 'int', 'DATA_VERSION', dataVersion
+        buildConfigField 'boolean', 'SMOKE', smokeBuild.toString()
         buildConfigField 'String', 'GIT_SHA', '"' + (System.getenv('OPENAOK_GIT_SHA') ?: 'local') + '"'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
@@ -63,6 +65,7 @@ android {
         // The one to install: optimised native code (CMake's Release).
         release {
             minifyEnabled false
+            debuggable smokeBuild
             signingConfig(keystore ? signingConfigs.release : signingConfigs.debug)
         }
     }
@@ -83,6 +86,10 @@ android {
     lint {
         abortOnError false
         checkReleaseBuilds false
+    }
+    if (smokeBuild) {
+        sourceSets.main.java.srcDir 'src/smoke/java'
+        sourceSets.release.manifest.srcFile 'src/smoke/AndroidManifest.xml'
     }
 }
 

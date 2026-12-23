@@ -1,11 +1,12 @@
 # Android controls and data import
 
-The launcher keeps the upstream game interface. Play appears when the installed data
-version and rules file match. Choose data folder imports an existing OpenAoK-data
-package. Convert Age of Empires II HD folder accepts the user's own English HD
-installation through Android's folder picker.
+The launcher keeps the upstream game interface. Play is enabled when the installed
+data version and rules file match. Choose data folder imports an existing
+OpenAoK-data package. Convert game folder accepts an English HD installation or
+a classic Conquerors-style Data/Bin layout through Android's folder picker.
 
-Conversion uses the upstream HD archive writer, table extractors and package
+Conversion uses the upstream HD archive writer or merges classic expansion
+archives, then runs the table extractors and package
 manifest generator. The Android build embeds Python and Pillow, builds the
 genieutils DAT reader for ARM64, and uses a native palette lookup in place of
 NumPy. Android does not run the desktop CMake or subprocess commands. No game
@@ -22,6 +23,12 @@ zoom. Touch settings and optional shortcut rail settings persist. The rail can
 be moved, collapsed, scrolled and resized in the game. Hold a group shortcut
 to assign the current selection.
 
-The converter currently expects the HD English string file and the
-resources/_common folders used by the desktop converter. The optional music
-folder is copied when present. Imported data is verified before activation.
+HD requires the English string file and resources/_common folders used by the
+desktop converter. Classic data requires the Conquerors DAT, packed archives,
+fonts and Bin/en/language.dll. Optional expansion archives, English language
+overlays, campaigns and music are copied when present. Imported data is verified
+before activation.
+
+The isolated smoke APK includes a test activity for running the same converter
+against private staged test data. This activity and debuggable access are absent
+from the production APK. SAF selection still requires a device interaction.

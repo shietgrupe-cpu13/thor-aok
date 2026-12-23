@@ -39,7 +39,7 @@ public class LauncherInteractionTest {
         View settings = find(root,"Touch and shortcut settings"); assertNotNull(settings);
         settings.performClick();
         assertNotNull(org.robolectric.Shadows.shadowOf(first).getNextStartedActivity());
-        assertNotNull(find(root,"Convert Age of Empires II HD folder"));
+        assertNotNull(find(root,"Convert game folder (HD or classic)"));
         File rules = new File(game,"assets/extracted_data/rules.json");
         assertTrue(rules.getParentFile().mkdirs());
         try (FileWriter w = new FileWriter(rules)) { w.write("{}"); }

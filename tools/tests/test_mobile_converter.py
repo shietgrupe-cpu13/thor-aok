@@ -27,6 +27,27 @@ class Native:
         return 0
 
 class ConverterParity(unittest.TestCase):
+    def test_classic_archive_patch_overrides_and_preserves_entries(self):
+        java = types.ModuleType("java")
+        java.jclass = lambda name: Native
+        sys.modules["java"] = java
+        spec = importlib.util.spec_from_file_location("mobile_converter",
+                ROOT / "android/app/src/main/python/mobile_converter.py")
+        mobile = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mobile)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                base, patch, merged = [str(Path(tmp) / n) for n in ("base.drs", "patch.drs", "merged.drs")]
+                hd.write_drs(base, {1: ("slp", b"base"), 2: ("wav", b"sound")})
+                hd.write_drs(patch, {1: ("slp", b"updated"), 3: ("bina", b"new")})
+                mobile.merge_drs([base, patch], merged)
+                import slp
+                blob, entries = slp.read_drs(merged)
+                self.assertEqual({k: blob[o:o+n] for k, (o,n) in entries.items()},
+                                 {1: b"updated", 2: b"sound", 3: b"new"})
+        finally:
+            sys.modules.pop("java", None)
+
     def test_terrain_matches_desktop(self):
         java = types.ModuleType("java")
         java.jclass = lambda name: Native

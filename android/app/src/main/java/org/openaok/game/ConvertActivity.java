@@ -48,9 +48,10 @@ public class ConvertActivity extends Activity {
             close.setEnabled(true); share.setEnabled(true); cancel.setEnabled(false); return;
         }
         running = true; committing = false; ConverterNative.cancelled = false; ConverterNative.owner = this;
-        try (FileWriter w = new FileWriter(log, false)) { w.write("HD conversion started\n"); } catch (IOException ignored) {}
+        try (FileWriter w = new FileWriter(log, false)) { w.write("Game data conversion started\n"); } catch (IOException ignored) {}
         Uri tree = getIntent().getData();
-        new Thread(() -> convert(tree), "HD converter").start();
+        boolean smokeSource = BuildConfig.SMOKE && getIntent().getBooleanExtra("smokeSource", false);
+        new Thread(() -> convert(tree, smokeSource), "Game data converter").start();
     }
     private void requestCancel() {
         synchronized (ConvertActivity.class) {
@@ -110,9 +111,14 @@ public class ConvertActivity extends Activity {
         if (find(tree, root, HD_DAT) != null) return new String[]{root, ""};
         if (find(tree, root, "_common/dat/empires2_x1_p1.dat") != null)
             return new String[]{root, "resources/"};
+        if (find(tree, root, "Data/empires2_x1_p1.dat") != null)
+            return new String[]{root, "classic"};
         for (Doc child : children(tree, root)) {
-            if (child.dir && find(tree, child.id, HD_DAT) != null)
-                return new String[]{child.id, ""};
+            if (child.dir) {
+                if (find(tree, child.id, HD_DAT) != null) return new String[]{child.id, ""};
+                if (find(tree, child.id, "Data/empires2_x1_p1.dat") != null)
+                    return new String[]{child.id, "classic"};
+            }
         }
         StringBuilder names = new StringBuilder();
         for (Doc child : children(tree, root)) {
@@ -126,8 +132,26 @@ public class ConvertActivity extends Activity {
     private Doc hdFile(Uri tree, String root, String prefix, String path) throws IOException {
         return find(tree, root, prefix.isEmpty() ? path : path.substring(prefix.length()));
     }
+    private void copyClassic(Uri tree, String root, File source) throws IOException {
+        String[] required = {"Data/empires2_x1_p1.dat", "Data/graphics.drs", "Data/interfac.drs",
+                "Data/terrain.drs", "Data/gamedata_x1.drs", "Data/sounds.drs",
+                "Data/blendomatic_x1.dat", "Data/BlkEdge.Dat", "Data/TileEdge.Dat",
+                "Data/fonts", "Bin/en/language.dll"};
+        String[] optional = {"Data/gamedata_x1_p1.drs", "Data/sounds_x1.drs",
+                "Bin/en/language_x1.dll", "Bin/en/language_x1_p1.dll",
+                "Campaign", "Sound/campaign", "Sound/stream", "Sound/music"};
+        for (String path : required) {
+            Doc doc = find(tree, root, path);
+            if (doc == null) throw new IOException("Classic data is missing: " + path);
+            copy(tree, doc, new File(source, path));
+        }
+        for (String path : optional) {
+            Doc doc = find(tree, root, path);
+            if (doc != null) copy(tree, doc, new File(source, path));
+        }
+    }
     private void copy(Uri tree, Doc doc, File target) throws IOException {
-        ConverterNative.check("Copying selected HD files", 5);
+        ConverterNative.check("Copying selected game files", 5);
         if (doc.dir) {
             if (!target.isDirectory() && !target.mkdirs()) throw new IOException("Not enough storage.");
             for (Doc child : children(tree,doc.id)) copy(tree, child, new File(target,child.path));
@@ -155,35 +179,46 @@ public class ConvertActivity extends Activity {
             }
         }
     }
-    private void convert(Uri tree) {
+    private void convert(Uri tree, boolean smokeSource) {
         String result;
         boolean ok = false;
         try {
-            if (tree == null) throw new IOException("No folder selected.");
             CopyActivity.removeTree(work);
             if (!work.mkdirs()) throw new IOException("Cannot create conversion workspace.");
-            String[] location = locateHd(tree, DocumentsContract.getTreeDocumentId(tree));
-            String root = location[0], prefix = location[1];
-            String[] required = {"resources/_common/dat/empires2_x1_p1.dat",
-                "resources/en/strings/key-value/key-value-strings-utf8.txt",
-                "resources/_common/drs/graphics", "resources/_common/drs/interface",
-                "resources/_common/drs/sounds", "resources/_common/drs/gamedata_x1",
-                "resources/_common/dat/blendomatic_x1.dat", "resources/_common/dat/BlkEdge.Dat",
-                "resources/_common/dat/TileEdge.Dat", "resources/_common/terrain/textures",
-                "resources/_common/fonts"};
-            for (String path : required) if (hdFile(tree,root,prefix,path) == null)
-                throw new IOException("Missing HD file or folder: " + path);
-            // Optional music is copied only if present.
-            ArrayList<String> paths = new ArrayList<>(Arrays.asList(required));
-            if (hdFile(tree,root,prefix,"resources/_common/sound") != null) paths.add("resources/_common/sound");
             File source = new File(work,"hd");
-            for (String path : paths) {
-                Doc doc = hdFile(tree,root,prefix,path);
-                copy(tree,doc,new File(source,path));
+            boolean classic;
+            if (smokeSource && BuildConfig.SMOKE) {
+                source = new File(getFilesDir(),"smoke-source");
+                classic = new File(source,"Data/empires2_x1_p1.dat").isFile();
+            } else {
+                if (tree == null) throw new IOException("No folder selected.");
+                String[] location = locateHd(tree, DocumentsContract.getTreeDocumentId(tree));
+                String root = location[0], prefix = location[1];
+                classic = prefix.equals("classic");
+                String[] required = {"resources/_common/dat/empires2_x1_p1.dat",
+                    "resources/en/strings/key-value/key-value-strings-utf8.txt",
+                    "resources/_common/drs/graphics", "resources/_common/drs/interface",
+                    "resources/_common/drs/sounds", "resources/_common/drs/gamedata_x1",
+                    "resources/_common/dat/blendomatic_x1.dat", "resources/_common/dat/BlkEdge.Dat",
+                    "resources/_common/dat/TileEdge.Dat", "resources/_common/terrain/textures",
+                    "resources/_common/fonts"};
+                for (String path : required) if (!classic && hdFile(tree,root,prefix,path) == null)
+                    throw new IOException("Missing HD file or folder: " + path);
+                // Optional music is copied only if present.
+                ArrayList<String> paths = new ArrayList<>(Arrays.asList(required));
+                if (!classic && hdFile(tree,root,prefix,"resources/_common/sound") != null) paths.add("resources/_common/sound");
+                if (classic) {
+                    copyClassic(tree, root, source);
+                } else {
+                    for (String path : paths) {
+                        Doc doc = hdFile(tree,root,prefix,path);
+                        copy(tree,doc,new File(source,path));
+                    }
+                }
             }
             scripts();
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-            Python.getInstance().getModule("mobile_converter").callAttr("run",work.getAbsolutePath(),source.getAbsolutePath());
+            Python.getInstance().getModule("mobile_converter").callAttr("run",work.getAbsolutePath(),source.getAbsolutePath(),classic);
             LocalDataImport.install(this,new File(work,"OpenAoK-data"));
             ok = true; result = "Conversion and import completed. Return to the launcher to play.";
         } catch (Throwable e) {
