@@ -1,10 +1,15 @@
 #include "hal/MobileGesture.h"
+#include "hal/TouchOrder.h"
 #include <cassert>
 #include <cstdio>
 #include <initializer_list>
 using HAL::Touch::Action;
 using HAL::Touch::Gesture;
 int main() {
+    static_assert(HAL::Touch::OrderResource(true, true, true));
+    static_assert(!HAL::Touch::OrderResource(false, true, true));
+    static_assert(!HAL::Touch::OrderResource(true, false, true));
+    static_assert(!HAL::Touch::OrderResource(true, true, false));
     Gesture g;
     g.Down(1, 10, 10, false, 0);
     assert(g.Up(1, 10, 10, 100, 8).action == Action::Tap);

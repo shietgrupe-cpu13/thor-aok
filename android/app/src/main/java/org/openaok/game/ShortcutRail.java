@@ -44,11 +44,16 @@ final class ShortcutRail extends FrameLayout {
     private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private int scaled(float n) { return dp(n * size / 100f); }
     private GradientDrawable background() {
-        GradientDrawable b = new GradientDrawable(); b.setColor(0xff252525); b.setCornerRadius(dp(6)); return b;
+        return MobileStyle.surface(this, MobileStyle.BACK, MobileStyle.EDGE, 12);
     }
     private TextView text(String s) {
-        TextView t = new TextView(activity); t.setText(s); t.setTextColor(Color.WHITE);
-        t.setGravity(Gravity.CENTER); t.setTextSize(13 * size / 100f); return t;
+        TextView t = new TextView(activity); t.setText(s); t.setTextColor(MobileStyle.TEXT);
+        t.setGravity(Gravity.CENTER); t.setTextSize(14 * size / 100f); return t;
+    }
+    private void styleKey(TextView t) {
+        t.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x55ffffff),
+                MobileStyle.surface(this, MobileStyle.PANEL, MobileStyle.EDGE, 8), null));
     }
     private void rebuild() {
         removeAllViews();
@@ -56,7 +61,8 @@ final class ShortcutRail extends FrameLayout {
         panel.setBackground(background()); panel.setAlpha(opacity / 100f);
         addView(panel, new FrameLayout.LayoutParams(scaled(collapsed ? 76 : 132), LayoutParams.WRAP_CONTENT));
         LinearLayout head = new LinearLayout(activity); panel.addView(head);
-        TextView grip = text("Move"); grip.setContentDescription("Drag shortcut rail");
+        TextView grip = text("≡ Move"); grip.setTextColor(MobileStyle.GOLD);
+        grip.setContentDescription("Drag shortcut rail");
         head.addView(grip, new LinearLayout.LayoutParams(0, scaled(40), 1));
         grip.setOnTouchListener(new OnTouchListener() {
             float x, y, px, py;
@@ -72,10 +78,13 @@ final class ShortcutRail extends FrameLayout {
             }
         });
         TextView toggle = text(collapsed ? "+" : "−"); toggle.setContentDescription("Collapse or expand shortcuts");
+        toggle.setTextColor(MobileStyle.GOLD); styleKey(toggle);
         head.addView(toggle, new LinearLayout.LayoutParams(scaled(32), scaled(40)));
         toggle.setOnClickListener(v -> { collapsed = !collapsed; savePosition(); rebuild(); });
         if (!collapsed) {
             ScrollView scroll = new ScrollView(activity);
+            scroll.setVerticalScrollBarEnabled(true);
+            scroll.setScrollbarFadingEnabled(false);
             int room = getHeight() > 0 ? getHeight() : dp(350);
             int count = Integer.bitCount(keys & ((1 << ControlSettings.SHORTCUTS.length)-1));
             int height = Math.max(scaled(38), Math.min(scaled(38)*count, room-scaled(84)));
@@ -85,14 +94,19 @@ final class ShortcutRail extends FrameLayout {
                 if ((keys & (1 << n)) == 0) continue;
                 final int key = n;
                 TextView button = text(ControlSettings.SHORTCUTS[n]);
-                list.addView(button, new LinearLayout.LayoutParams(-1, scaled(38)));
+                styleKey(button);
+                LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(-1, scaled(38));
+                keyParams.setMargins(dp(4), dp(2), dp(8), dp(2));
+                list.addView(button, keyParams);
                 button.setOnClickListener(v -> invoke(key, false));
                 if (n >= 8) {
                     button.setContentDescription(ControlSettings.SHORTCUTS[n] + ", hold to assign");
                     button.setOnLongClickListener(v -> { invoke(key, true); return true; });
                 }
             }
-            TextView resize = text("Resize ↕"); panel.addView(resize, new LinearLayout.LayoutParams(-1, scaled(32)));
+            TextView resize = text("Resize ↕"); resize.setTextColor(MobileStyle.MUTED);
+            resize.setContentDescription("Drag to resize shortcut rail");
+            panel.addView(resize, new LinearLayout.LayoutParams(-1, scaled(32)));
             resize.setOnTouchListener(new OnTouchListener() {
                 float start; int original;
                 public boolean onTouch(View v, MotionEvent e) {

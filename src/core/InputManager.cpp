@@ -2,6 +2,7 @@
 #include "thor/Thor.h"
 #include "hal/Pad.h"
 #include "hal/Touch.h"
+#include "hal/TouchOrder.h"
 #include "hal/Window.h"
 #include "audio/Voices.h"
 #include "rendering/HudLayout.h"
@@ -1642,8 +1643,27 @@ void InputManager::ProcessEvent(const SDL_Event& event, ECS::Simulation& sim, Re
                 UpdateIntent(sim, renderer);
                 const auto target = Rendering::EntityRenderer::PickAt(registry, ax, ay);
                 const auto* owner = target != entt::null ? registry.try_get<ECS::Components::Owner>(target) : nullptr;
+                bool worker = false;
+                auto workers = registry.view<ECS::Components::Selectable, ECS::Components::Worker,
+                                             ECS::Components::Owner>();
+                for (auto e : workers) {
+                    if (workers.get<ECS::Components::Selectable>(e).is_selected &&
+                        workers.get<ECS::Components::Owner>(e).player_id == Core::LocalPlayer()) {
+                        worker = true; break;
+                    }
+                }
+                const bool resource = target != entt::null && registry.all_of<ECS::Components::Resource>(target);
+                const bool permitted = target != entt::null && ECS::Vision::Shows(registry, Core::LocalPlayer(), target) &&
+                    (!registry.all_of<ECS::Components::Building>(target) ||
+                     (owner && owner->player_id == Core::LocalPlayer()));
+                const bool work_target = HAL::Touch::OrderResource(worker, resource, permitted) ||
+                    (worker && intent == Intent::Work && target != entt::null &&
+                     registry.all_of<ECS::Components::Building>(target) && owner &&
+                     owner->player_id == Core::LocalPlayer());
                 own_target = owner && owner->player_id == Core::LocalPlayer() &&
-                    registry.all_of<ECS::Components::Selectable>(target) && pending_order == PendingOrder::None;
+                    registry.all_of<ECS::Components::Selectable>(target) && pending_order == PendingOrder::None &&
+                    !work_target;
+                if (work_target && pending_order == PendingOrder::None) intent = Intent::Work;
                 // A second tap on terrain or an enemy must not issue another order.
                 if (event.button.clicks >= 2 && !own_target) return;
             }
