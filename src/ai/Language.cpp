@@ -615,6 +615,7 @@ const ThingRow kThings[] = {
     {S("my-elite-unique-unit", ThingKind::EliteUniqueUnit), ""},
     {S("my-unique-unit-line", ThingKind::UniqueUnitLine), ""},
     {S("my-unique-unit-upgrade", ThingKind::UniqueUnitUpgrade), ""},
+    {S("my-unique-research", ThingKind::UniqueUnitUpgrade), ""},
     // Ages, as research items.
     {A("dark-age", 0), ""}, {A("feudal-age", 1), ""}, {A("castle-age", 2), ""},
     {A("imperial-age", 3), ""},
@@ -689,6 +690,15 @@ const ThingRow kThings[] = {
     // The interface calls it Treadmill Crane; the dat's name and the
     // script word are Stonecutting.
     {R("ri-stonecutting", 54), "Stone cutting"},
+    // HD research IDs verified against the supplied expansion DAT.
+    {R("ri-arson", 602), "Arson"}, {R("ri-gillnets", 65), "Gillnets"},
+    {R("ri-elite-battle-elephant", 631), "Elite Battle Elephant"},
+    {R("ri-elite-genitour", 599), "Elite Genitour"},
+    {R("ri-imperial-skirmisher", 655), "Imperial Skirmisher"},
+    {R("ri-pavise", 494), "Pavise"}, {R("ri-sipahi", 491), "Sipahi"},
+    {R("ri-stronghold", 482), "Stronghold"}, {R("ri-chieftains", 463), "Viking Chieftains"},
+    {R("ri-great-wall", 462), "Chinese Great Wall"}, {R("ri-greek-fire", 464), "Byzantines Greek Fire"},
+    {R("ri-eagle-warrior", 434), "Elite Eagle Warrior"},
 };
 
 constexpr int kThingCount = static_cast<int>(sizeof(kThings) / sizeof(kThings[0]));
@@ -813,6 +823,15 @@ bool FindStrategicNumber(std::string_view name, SN& out) {
         out = SN::RequiredForestTiles;
         return true;
     }
+    // The reference engine evaluates only the first special-attack slot.
+    if (name == "sn-special-attack-type2" || name == "sn-special-attack-type3") {
+        out = SN::SpecialAttackType1;
+        return true;
+    }
+    if (name == "sn-special-attack-influence2" || name == "sn-special-attack-influence3") {
+        out = SN::SpecialAttackInfluence1;
+        return true;
+    }
     return false;
 }
 
@@ -838,7 +857,10 @@ bool FindAge(std::string_view name, int& out) { return Lookup(kAges, name, out);
 bool FindCiv(std::string_view name, int& out) { return Lookup(kCivs, name, out); }
 bool FindDifficulty(std::string_view name, int& out) { return Lookup(kDifficulties, name, out); }
 bool FindMapSize(std::string_view name, int& out) { return Lookup(kMapSizes, name, out); }
-bool FindResource(std::string_view name, int& out) { return Lookup(kResources, name, out); }
+bool FindResource(std::string_view name, int& out) {
+    if (name == "hunting" || name == "boar-hunting" || name == "live-boar") name = "food";
+    return Lookup(kResources, name, out);
+}
 bool FindStance(std::string_view name, int& out) { return Lookup(kStances, name, out); }
 bool FindStartingResources(std::string_view name, int& out) {
     return Lookup(kStartingResources, name, out);
