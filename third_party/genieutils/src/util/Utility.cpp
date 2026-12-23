@@ -113,7 +113,7 @@ inline std::string cleanPath(const std::string &input)
     return ret;
 }
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <wordexp.h>
 
 // Resolves ~ etc.
@@ -134,7 +134,7 @@ static std::string resolvePath(const char *path)
 
 std::string genie::util::resolvePathCaseInsensitive(std::string inputPath, const std::string &basePath)
 {
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
     if (inputPath.find("~") != std::string::npos) {
         puts("resolving wordexp");
         inputPath = resolvePath(inputPath.c_str());
