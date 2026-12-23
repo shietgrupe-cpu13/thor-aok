@@ -69,8 +69,10 @@ using Net::Wire::Writer;
 namespace C = ECS::Components;
 
 constexpr char kMagic[8] = {'A', 'O', 'K', 'C', 'S', 'A', 'V', 'E'};
-// The save format's version; a save of any other version is refused.
-constexpr uint32_t kVersion = 12;
+// Version 13 adds the worker's interrupted gathering target. Version 12
+// saves are also readable when their component fingerprint matches.
+constexpr uint32_t kVersion = 13;
+constexpr uint32_t kPreviousVersion = 12;
 
 // Plain data goes out as it lies in memory.
 template <typename T>
@@ -172,6 +174,61 @@ void GetTimeline(Reader& r, ECS::Timeline::Table& t) {
     }
 }
 
+// Version 12 wrote Worker as a raw component. Keep its exact layout for
+// loading existing saves, then initialise the new fields to their defaults.
+struct LegacyWorker {
+    bool working;
+    Core::UnitState state;
+    Core::ResourceType carry_type;
+    C::VillagerJob job;
+    int carried[static_cast<int>(Core::ResourceType::COUNT)];
+    int max_carry, gatherer, delivered;
+    Core::Fixed32 gather_progress, repair_progress;
+    entt::entity target_resource, hunted, felling;
+    int32_t fell_ms;
+    C::Vector2D resource_at;
+    entt::entity target_dropoff;
+    bool ordered_drop;
+    Core::Fixed32 dropoff_beyond;
+    entt::entity target_building, field_of;
+    C::Vector2D field_spot;
+    Core::Fixed32 field_stint;
+    uint32_t field_step;
+    bool on_field;
+    int build_attempts;
+};
+
+void GetLegacyWorker(Reader& r, C::Worker& worker) {
+    LegacyWorker old{};
+    GetPod(r, old);
+    worker = C::Worker{};
+    worker.working = old.working;
+    worker.state = old.state;
+    worker.carry_type = old.carry_type;
+    worker.job = old.job;
+    std::memcpy(worker.carried, old.carried, sizeof(old.carried));
+    worker.max_carry = old.max_carry;
+    worker.gatherer = old.gatherer;
+    worker.delivered = old.delivered;
+    worker.gather_progress = old.gather_progress;
+    worker.repair_progress = old.repair_progress;
+    worker.target_resource = old.target_resource;
+    worker.hunted = old.hunted;
+    worker.felling = old.felling;
+    worker.fell_ms = old.fell_ms;
+    worker.resource_at = old.resource_at;
+    worker.target_dropoff = old.target_dropoff;
+    worker.ordered_drop = old.ordered_drop;
+    worker.dropoff_beyond = old.dropoff_beyond;
+    worker.target_building = old.target_building;
+    worker.field_of = old.field_of;
+    worker.field_spot = old.field_spot;
+    worker.field_stint = old.field_stint;
+    worker.field_step = old.field_step;
+    worker.on_field = old.on_field;
+    worker.build_attempts = old.build_attempts;
+}
+
 // What EnTT's snapshot hands an archive: counts, entities, components.
 struct Out {
     Writer& w;
@@ -182,6 +239,11 @@ struct Out {
 };
 struct In {
     Reader& r;
+    bool legacy_worker = false;
+    void operator()(C::Worker& worker) {
+        if (legacy_worker) GetLegacyWorker(r, worker);
+        else Get(r, worker);
+    }
     void operator()(std::underlying_type_t<entt::entity>& n) { n = r.U32(); }
     void operator()(entt::entity& e) { e = r.Entity(); }
     template <typename T>
@@ -239,13 +301,19 @@ void EachComponent(F&& f) {
 
 // The sizes of everything written raw: a build that lays them out
 // differently refuses the save rather than misreading it.
-uint64_t Fingerprint() {
+uint64_t Fingerprint(bool legacy_worker = false) {
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](uint64_t v) {
         h ^= v;
         h *= 1099511628211ull;
     };
-    EachComponent([&]<typename T>(const char*) { mix(sizeof(T)); });
+    EachComponent([&]<typename T>(const char*) {
+        if constexpr (std::is_same_v<T, C::Worker>) {
+            mix(legacy_worker ? sizeof(LegacyWorker) : sizeof(T));
+        } else {
+            mix(sizeof(T));
+        }
+    });
     mix(sizeof(ECS::Players::TechStatus));
     mix(sizeof(Core::Rules::UnitRules));
     mix(sizeof(ECS::Victory::Outcome));
@@ -268,6 +336,16 @@ uint64_t Fingerprint() {
     mix(sizeof(ECS::Triggers::Placed));
     return h;
 }
+
+bool ReadFormat(Reader& r, bool& legacy_worker) {
+    const uint32_t version = r.U32();
+    const uint64_t fingerprint = r.U64();
+    if (!r.ok) return false;
+    legacy_worker = version == kPreviousVersion && fingerprint == Fingerprint(true);
+    return legacy_worker || ((version == kVersion || version == kPreviousVersion) &&
+                             fingerprint == Fingerprint());
+}
+
 
 // A scenario game's triggers: where each stands, the file's units' entities,
 // what the AI and the interface have told them, and the display log.
@@ -699,7 +777,8 @@ bool ReadSetup(const std::vector<uint8_t>& in, Core::GameSetup& setup) {
     Reader r(in);
     if (in.size() < sizeof(kMagic) || std::memcmp(in.data(), kMagic, sizeof(kMagic)) != 0) return false;
     r.at = sizeof(kMagic);
-    if (r.U32() != kVersion || r.U64() != Fingerprint()) return false;
+    bool legacy_worker = false;
+    if (!ReadFormat(r, legacy_worker)) return false;
     return Net::Wire::Read(r, setup) && r.ok;
 }
 
@@ -710,7 +789,8 @@ bool Read(ECS::Simulation& sim, const std::vector<uint8_t>& in, std::string* err
         return false;
     }
     r.at = sizeof(kMagic);
-    if (r.U32() != kVersion || r.U64() != Fingerprint()) {
+    bool legacy_worker = false;
+    if (!ReadFormat(r, legacy_worker)) {
         Fail(error, "saved by a different build");
         return false;
     }
@@ -734,7 +814,7 @@ bool Read(ECS::Simulation& sim, const std::vector<uint8_t>& in, std::string* err
     // grid's layers -- and then the saved state over all of it.
     sim.Init(setup);
     entt::registry registry;
-    In archive{r};
+    In archive{r, legacy_worker};
     entt::snapshot_loader loader{registry};
     loader.get<entt::entity>(archive);
     EachComponent([&]<typename T>(const char*) { loader.get<T>(archive); });
