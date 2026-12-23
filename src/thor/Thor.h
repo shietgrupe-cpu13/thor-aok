@@ -16,6 +16,8 @@ namespace Thor {
 // Whether the deck is showing: the top screen then draws no interface.
 bool Dual();
 void SetDual(bool on);
+bool Deck();
+void EndFrame();
 
 // Commands from the deck (ThorBridge.java has the same numbers).
 enum Command : int {
@@ -35,6 +37,8 @@ enum Command : int {
     kGroupAssign = 14,  // a = control group 1..4, from the selection
     kSpeed = 15,        // a = 1 faster, -1 slower
     kGame = 16,         // a = GameItem
+    kCancelPlacement = 17,
+    kConfirmPlacement = 18,
 };
 
 // kGame's items.

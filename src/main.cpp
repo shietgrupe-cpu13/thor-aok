@@ -1,6 +1,7 @@
 #include <iostream>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <thread>
 #include <string>
@@ -30,6 +31,7 @@
 #include "hal/Platform.h"
 #include "hal/TextInput.h"
 #include "hal/Touch.h"
+#include "hal/Mobile.h"
 #include "hal/Window.h"
 #include "ecs/Simulation.h"
 #include "rendering/Renderer.h"
@@ -865,23 +867,83 @@ bool ScriptDone() { return g_script.next >= g_script.clicks.size(); }
 // Ceiling on how often a frame is drawn. The simulation runs a fixed step,
 // so faster frames gain nothing.
 constexpr int kFpsCap = 120;
-constexpr Micros kMinFrame{1000000 / kFpsCap};
 
 void HoldFrame(std::chrono::high_resolution_clock::time_point started) {
+    const int cap = HAL::Mobile::Enabled() ? HAL::Mobile::Fps() : kFpsCap;
+    if (cap <= 0) return;
+    const Micros minimum{1000000 / cap};
     // Sleeps out the rest of the frame.
     const auto spent = std::chrono::duration_cast<Micros>(
         std::chrono::high_resolution_clock::now() - started);
-    if (spent < kMinFrame) std::this_thread::sleep_for(kMinFrame - spent);
+    if (spent < minimum) std::this_thread::sleep_for(minimum - spent);
 }
 
-// The menus, at 800x600, until they ask for something.
+void SizeMenu(HAL::Window& window) {
+    const int width = HAL::Mobile::Enabled() ? window.WideWidth(Screens::kMenuHeight) : Screens::kMenuWidth;
+    if (window.GetWidth() != width || window.GetHeight() != Screens::kMenuHeight)
+        window.SetGameSize(width, Screens::kMenuHeight);
+}
+SDL_FRect MenuArea(const HAL::Window& window) {
+    const auto in = HAL::Mobile::SafeInsets();
+    const float w = window.GetWidth(), h = window.GetHeight();
+    const float l = w * in.left, t = h * in.top;
+    const float aw = w * (1 - in.left - in.right), ah = h * (1 - in.top - in.bottom);
+    const float scale = std::min(aw / Screens::kMenuWidth, ah / Screens::kMenuHeight);
+    const float mw = Screens::kMenuWidth * scale, mh = Screens::kMenuHeight * scale;
+    return {l + (aw - mw) / 2, t + (ah - mh) / 2, mw, mh};
+}
+void MenuEvent(const SDL_Event& original, const HAL::Window& window) {
+    if (HAL::Mobile::Enabled() && Screens::MobileHomeAvailable()) {
+        Screens::HandleMobileHome(original, window.GetWidth(), window.GetHeight());
+        return;
+    }
+    SDL_Event e = original;
+    if (HAL::Mobile::Enabled()) {
+        const SDL_FRect a = MenuArea(window);
+        auto map = [&](int& x, int& y) {
+            x = static_cast<int>(std::floor((x - a.x) * Screens::kMenuWidth / a.w));
+            y = static_cast<int>(std::floor((y - a.y) * Screens::kMenuHeight / a.h));
+        };
+        if (e.type == SDL_MOUSEMOTION) map(e.motion.x, e.motion.y);
+        if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) map(e.button.x, e.button.y);
+    }
+    Screens::HandleEvent(e);
+}
+void DrawMenu(SDL_Renderer* r, const HAL::Window& window) {
+    if (!HAL::Mobile::Enabled()) { Screens::Draw(r); return; }
+    if (Screens::MobileHomeAvailable()) {
+        Screens::DrawMobileHome(r, window.GetWidth(), window.GetHeight()); return;
+    }
+    SDL_SetRenderDrawColor(r, 32, 28, 21, 255);
+    SDL_RenderClear(r);
+    static SDL_Texture* menu = nullptr;
+    if (!menu) menu = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET,
+                                        Screens::kMenuWidth, Screens::kMenuHeight);
+    if (!menu) return;
+    SDL_Texture* previous = SDL_GetRenderTarget(r);
+    float sx = 1, sy = 1;
+    SDL_RenderGetScale(r, &sx, &sy);
+    SDL_SetRenderTarget(r, menu);
+    SDL_RenderSetScale(r, 1, 1);
+    SDL_RenderSetViewport(r, nullptr);
+    SDL_RenderClear(r);
+    Screens::Draw(r);
+    SDL_SetRenderTarget(r, previous);
+    SDL_RenderSetScale(r, sx, sy);
+    const SDL_FRect area = MenuArea(window);
+    SDL_RenderCopyF(r, menu, nullptr, &area);
+}
+
+// The menus run until they ask for something.
 Screens::Request RunMenus(HAL::Window& window, const Launch& launch) {
-    window.SetGameSize(Screens::kMenuWidth, Screens::kMenuHeight);
+    HAL::Touch::SetWorld(false);
+    SizeMenu(window);
     SDL_Renderer* sdl_r = window.GetSDLRenderer();
     int frames_left = launch.screenshot_after_frames;
     Audio::Music::Menus();
     Screens::Id showing = Screens::Current();
     while (true) {
+        SizeMenu(window);
         const auto started = std::chrono::high_resolution_clock::now();
         // The credits have a track of their own; leaving them, the menus'.
         if (Screens::Current() != showing) {
@@ -898,12 +960,12 @@ Screens::Request RunMenus(HAL::Window& window, const Launch& launch) {
                 return quit;
             }
             window.TranslateEvent(event);
-            Screens::HandleEvent(event);
+            MenuEvent(event, window);
         }
         SDL_Event down, up;
         if (ScriptedClick(down, up)) {
-            Screens::HandleEvent(down);
-            Screens::HandleEvent(up);
+            MenuEvent(down, window);
+            MenuEvent(up, window);
         }
         Screens::Update();
         Screens::Request request = Screens::TakeRequest();
@@ -911,7 +973,7 @@ Screens::Request RunMenus(HAL::Window& window, const Launch& launch) {
 
         window.BeginFrame();
         window.Clear(0, 0, 0);
-        Screens::Draw(sdl_r);
+        DrawMenu(sdl_r, window);
         // The plain pointer, on the menus' own cursor art.
         int mx = 0, my = 0;
         window.MouseState(mx, my);
@@ -952,22 +1014,24 @@ struct Play {
 // until its button is pressed. False when the player closes the window
 // instead (or once --screenshot has written its image).
 bool RunScreen(HAL::Window& window, const Launch& launch) {
-    window.SetGameSize(Screens::kMenuWidth, Screens::kMenuHeight);
+    HAL::Touch::SetWorld(false);
+    SizeMenu(window);
     SDL_Renderer* sdl_r = window.GetSDLRenderer();
     int frames_left = launch.screenshot_after_frames;
     while (true) {
+        SizeMenu(window);
         const auto started = std::chrono::high_resolution_clock::now();
         Audio::Music::Update();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) return false;
             window.TranslateEvent(event);
-            Screens::HandleEvent(event);
+            MenuEvent(event, window);
         }
         SDL_Event down, up;
         if (ScriptedClick(down, up)) {
-            Screens::HandleEvent(down);
-            Screens::HandleEvent(up);
+            MenuEvent(down, window);
+            MenuEvent(up, window);
         }
         const Screens::Request request = Screens::TakeRequest();
         if (request.kind == Screens::Request::Kind::Begin) return true;
@@ -975,7 +1039,7 @@ bool RunScreen(HAL::Window& window, const Launch& launch) {
 
         window.BeginFrame();
         window.Clear(0, 0, 0);
-        Screens::Draw(sdl_r);
+        DrawMenu(sdl_r, window);
         int mx = 0, my = 0;
         window.MouseState(mx, my);
         if (const HAL::GraphicAtlas* cursors = HAL::GraphicCache::Get().GetInterfaceAtlas(51000);
@@ -1011,6 +1075,7 @@ bool RunMission(HAL::Window& window, const Scenario::File& file, const Launch& l
 // false returned as for a closed window.
 bool RunSlides(HAL::Window& window, const Screens::Slides::Show& show, const Launch& launch,
                int capture_at = -1) {
+    HAL::Touch::SetWorld(false);
     namespace Slides = Screens::Slides;
     const bool capture = capture_at >= 0;
     SDL_Renderer* sdl_r = window.GetSDLRenderer();
@@ -1114,11 +1179,17 @@ std::string RecordingPath(const Core::GameSetup& setup) {
 
 GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSetup setup,
                 Net::Session& session, const Launch& launch, const Play& play = {}) {
+    struct DeckLifetime {
+        DeckLifetime() { HAL::Touch::SetWorld(true); }
+        ~DeckLifetime() { HAL::Touch::SetWorld(false); Thor::EndFrame(); }
+    } deck_lifetime;
+    if (HAL::Mobile::Enabled()) HAL::Mobile::StartLoad();
     const auto& profile = Core::Profile::Current();
     const int game_h = launch.direct ? launch.window.game_height : profile.screen_height;
     // Widescreen: as wide as the screen at this height, the interface centred.
     const int game_w = launch.frame_width > 0 ? launch.frame_width
                        : launch.widescreen || profile.widescreen
+                           || HAL::Mobile::Enabled()
                            ? window.WideWidth(game_h)
                            : launch.direct ? launch.window.game_width : profile.screen_width;
     window.SetGameSize(game_w, game_h);
@@ -1329,7 +1400,13 @@ GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSe
     if (session.role == Net::Role::Offline) {
         if (auto* in_force = sim->GetRegistry().ctx().find<Core::GameSetup>()) in_force->cheats = true;
     }
+    if (HAL::Mobile::Enabled()) HAL::Mobile::LoadReady();
     while (running) {
+        HAL::Touch::SetWorld(GameDialogs::Current() == GameDialogs::Dialog::None);
+        if (HAL::Mobile::Enabled() && launch.frame_width <= 0) {
+            const int width = window.WideWidth(game_h);
+            if (width != window.GetWidth()) window.SetGameSize(width, game_h);
+        }
         auto now = std::chrono::high_resolution_clock::now();
         auto frame_time = std::chrono::duration_cast<Micros>(now - prev_time);
         prev_time = now;
@@ -1337,6 +1414,7 @@ GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSe
         const bool paused = session.role == Net::Role::Offline && GameDialogs::Paused();
         if (!paused) accumulator += frame_time * speed_percent / 100;
         const float dt = static_cast<float>(frame_time.count()) / 1000000.0f;
+        if (HAL::Mobile::Enabled() && HAL::Mobile::Performance()) HAL::Mobile::FrameTime(dt * 1000);
 
         // === Input ===
         // Typed characters arrive only while text input is on, and it is on
@@ -1361,7 +1439,12 @@ GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSe
                     speed_percent = speed_percent <= 150 ? 100 : 150;
                 }
             }
+            const SDL_Keymod mods = SDL_GetModState();
+            const bool mobile_shift = (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP)
+                && event.button.which == HAL::Touch::kMobileMouse && HAL::Mobile::Additive();
+            if (mobile_shift) SDL_SetModState(static_cast<SDL_Keymod>(mods | KMOD_SHIFT));
             Core::InputManager::Get().ProcessEvent(event, *sim, renderer);
+            if (mobile_shift) SDL_SetModState(mods);
         }
         if (session.role == Net::Role::Offline) speed_percent = Thor::Speed(speed_percent);   // the deck's faster/slower
         {

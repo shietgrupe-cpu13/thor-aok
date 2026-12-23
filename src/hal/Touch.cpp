@@ -1,4 +1,8 @@
 #include "hal/Touch.h"
+#include "hal/Mobile.h"
+#include "hal/MobileGesture.h"
+#include "core/InputManager.h"
+#include "rendering/Messages.h"
 
 #include <algorithm>
 #include <atomic>
@@ -69,6 +73,74 @@ struct State {
     bool haptic_tried = false;
 };
 State g;
+Mobile::Gesture mobile_gesture;
+bool mobile_world = false;
+bool mobile_box = false;
+bool has_aim = false;
+float aim_x = 0, aim_y = 0;
+bool WindowSize(int& w, int& h);
+float FrameScale();
+
+// Send window coordinates through the same translation and input path as a
+// mouse. The marker distinguishes mobile context taps from physical clicks.
+void MobileButton(bool down, float x, float y, Uint8 clicks = 1, bool box = false) {
+    Pointer::Move(x, y, true);
+    SDL_Event e{};
+    e.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    e.button.which = box ? kMobileBox : kMobileMouse;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    e.button.clicks = clicks;
+    e.button.x = static_cast<int>(x);
+    e.button.y = static_cast<int>(y);
+    SDL_PushEvent(&e);
+}
+
+void MobileResult(const Mobile::Result& r) {
+    using A = Mobile::Action;
+    switch (r.action) {
+    case A::Tap: case A::DoubleTap: {
+        const Uint8 clicks = r.action == A::DoubleTap ? 2 : 1;
+        MobileButton(true, r.x, r.y, clicks, mobile_box);
+        MobileButton(false, r.x, r.y, clicks, mobile_box);
+        break;
+    }
+    case A::Aim:
+        aim_x = r.x; aim_y = r.y; has_aim = true;
+        Pointer::Move(r.x, r.y, true);
+        break;
+    case A::BoxStart:
+        MobileButton(true, r.dx, r.dy, 1, true);
+        Pointer::Move(r.x, r.y, true);
+        break;
+    case A::BoxMove: Pointer::Move(r.x, r.y, true); break;
+    case A::BoxEnd: MobileButton(false, r.x, r.y, 1, true); break;
+    case A::Pan: case A::Pinch: {
+        int w = 0, h = 0;
+        if (WindowSize(w, h)) {
+            const float scale = FrameScale();
+            g.pan_dx += r.dx / scale * Mobile::Pan();
+            g.pan_dy += r.dy / scale * Mobile::Pan();
+        }
+        if (r.action == A::Pinch) {
+            g.zoom *= std::pow(std::clamp(r.factor, .5f, 2.f), Mobile::Zoom());
+            g.pan_x = r.x; g.pan_y = r.y;
+        }
+        break;
+    }
+    case A::Help:
+        Rendering::Messages::Post("Tap to select or order. Drag to pan. Use Box for multiple selection.");
+        break;
+    case A::Cancel: {
+        SDL_Event e{};
+        e.type = g.hold_event;
+        e.user.code = -1;
+        SDL_PushEvent(&e);
+        break;
+    }
+    default: break;
+    }
+}
 
 // Written by the system's thread (GameActivity), read by the game's.
 std::atomic<bool> g_mouse{true};
@@ -312,6 +384,16 @@ void Enable() {
 }
 
 bool Enabled() { return g.enabled; }
+void SetWorld(bool active) {
+    if (!active) {
+        mobile_gesture.Cancel();
+        mobile_box = false;
+        has_aim = false;
+        g.pan_dx = g.pan_dy = 0;
+        g.zoom = 1;
+    }
+    mobile_world = active;
+}
 
 bool MouseAttached() { return g_mouse || !Pointer::ByFinger(); }
 
@@ -322,7 +404,18 @@ void TakeZoom(float& factor, float& x, float& y) {
     g.zoom = 1.0f;
 }
 
-void SetAiming(bool aiming) { g.aiming = aiming; }
+void SetAiming(bool aiming) {
+    g.aiming = aiming;
+    if (!aiming) has_aim = false;
+}
+bool Aiming() { return g.aiming; }
+bool HasAim() { return has_aim; }
+void ConfirmPlacement() {
+    if (g.aiming && has_aim) {
+        MobileButton(true, aim_x, aim_y);
+        MobileButton(false, aim_x, aim_y);
+    }
+}
 
 void TakePan(float& dx, float& dy) {
     dx = g.pan_dx;
@@ -334,6 +427,19 @@ void TakePan(float& dx, float& dy) {
 bool Handle(const SDL_Event& event) {
     if (!g.enabled) return false;
     if (g.hold_event != 0 && g.hold_event != static_cast<Uint32>(-1) && event.type == g.hold_event) {
+        if (event.user.code == -2) {
+            MobileResult(mobile_gesture.Cancel());
+            Core::InputManager::Get().CancelTouchDrag();
+            return true;
+        }
+        if (event.user.code == -1) {
+            Core::InputManager::Get().CancelTouchDrag();
+            return true;
+        }
+        if (Mobile::Enabled() && mobile_world) {
+            if (static_cast<Uint32>(event.user.code) == g.serial) MobileResult(mobile_gesture.Hold());
+            return true;
+        }
         if (g.mode == Mode::Pending && static_cast<Uint32>(event.user.code) == g.serial) {
             g.mode = Mode::Held;
             Click(SDL_BUTTON_RIGHT, g.start_x, g.start_y);
@@ -353,6 +459,23 @@ bool Handle(const SDL_Event& event) {
     if (!WindowSize(w, h)) return true;
     const float x = event.tfinger.x * w;
     const float y = event.tfinger.y * h;
+    if (Mobile::Enabled() && mobile_world) {
+        const auto id = event.tfinger.fingerId;
+        const float slop = 8 * Mobile::Density();
+        if (event.type == SDL_FINGERDOWN) {
+            mobile_box = Mobile::Box();
+            MobileResult(mobile_gesture.Down(id, x, y, mobile_box, g.aiming));
+            if (mobile_gesture.Pending()) {
+                ++g.serial;
+                SDL_AddTimer(kHoldMs, HoldElapsed, reinterpret_cast<void*>(static_cast<uintptr_t>(g.serial)));
+            }
+        } else if (event.type == SDL_FINGERMOTION) {
+            MobileResult(mobile_gesture.Move(id, x, y, slop, mobile_box));
+        } else {
+            MobileResult(mobile_gesture.Up(id, x, y, SDL_GetTicks(), slop, Mobile::Doubles()));
+        }
+        return true;
+    }
     switch (event.type) {
     case SDL_FINGERDOWN:
         Down(event.tfinger.fingerId, x, y);
@@ -370,6 +493,13 @@ bool Handle(const SDL_Event& event) {
 } // namespace HAL::Touch
 
 #ifdef __ANDROID__
+extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_ThorBridge_cancelTouch(JNIEnv*, jclass) {
+    if (!HAL::Mobile::Enabled()) return;
+    SDL_Event e{};
+    e.type = HAL::Touch::g.hold_event;
+    e.user.code = -2;
+    if (e.type != 0 && e.type != static_cast<Uint32>(-1)) SDL_PushEvent(&e);
+}
 // GameActivity, whenever a device comes or goes: whether one of them is a mouse.
 extern "C" JNIEXPORT void JNICALL Java_org_openaok_game_GameActivity_nativeMouseAttached(
     JNIEnv*, jclass, jboolean attached) {

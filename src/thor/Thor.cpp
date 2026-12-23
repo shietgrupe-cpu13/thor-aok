@@ -22,10 +22,14 @@
 #include "ecs/Simulation.h"
 #include "ecs/Techs.h"
 #include "hal/GraphicCache.h"
+#include "hal/Mobile.h"
+#include "hal/Touch.h"
+#include "hal/Window.h"
 #include "hal/SlpFile.h"
 #include "rendering/HudLayout.h"
 #include "rendering/Renderer.h"
 #include "rendering/UIRenderer.h"
+#include "screens/GameDialogs.h"
 
 #ifdef __ANDROID__
 #include <jni.h>
@@ -35,8 +39,8 @@ namespace Core {
 // The deck's commands go through what the panel's buttons and the game
 // commands run (InputManager names it a friend).
 struct ThorAccess {
-    static void Run(InputManager& in, ECS::Simulation& sim, const Rendering::UIRenderer::Command& c) {
-        in.RunCommand(sim, c, 1);
+    static void Run(InputManager& in, ECS::Simulation& sim, const Rendering::UIRenderer::Command& c, int count = 1) {
+        in.RunCommand(sim, c, count);
     }
     static void IdleVillager(InputManager& in, ECS::Simulation& sim, Rendering::Renderer& r) {
         in.NextIdleVillager(sim, r);
@@ -90,6 +94,7 @@ struct Shared {
     uint32_t written = 0;               // SDL ticks of the last snapshot
     std::vector<int> pixels;             // ARGB, kMapW x kMapH
     std::string age, next_age, name;
+    std::string diagnostics;
     std::vector<std::string> help;       // each command's rollover help, by index
     std::vector<std::string> labels;     // each command's name for its tile, by index
     std::vector<std::string> go_to = std::vector<std::string>(kGoToCount);   // each go-to building's name
@@ -192,7 +197,7 @@ void RunCommands(ECS::Simulation& sim, Rendering::Renderer& renderer, int win_w,
             const int n = UI::BuildCommands(sim, panel_w, win_h, commands, UI::kCommandSlots);
             for (int i = 0; i < n; ++i) {
                 if (commands[i].slot != c.a || commands[i].kind == UI::CommandKind::Caption) continue;
-                Core::ThorAccess::Run(input, sim, commands[i]);
+                Core::ThorAccess::Run(input, sim, commands[i], c.b ? 5 : 1);
                 break;
             }
             break;
@@ -223,6 +228,8 @@ void RunCommands(ECS::Simulation& sim, Rendering::Renderer& renderer, int win_w,
             break;
         }
         case kMenu: UI::RequestDialog(Rendering::kGameMenu); break;
+        case kCancelPlacement: input.CancelPending(); break;
+        case kConfirmPlacement: HAL::Touch::ConfirmPlacement(); break;
         case kObjectives: UI::RequestDialog(Rendering::kObjectives); break;
         case kTechTree: UI::RequestDialog(Rendering::kTechTree); break;
         case kCancelQueue:
@@ -262,6 +269,12 @@ void RunCommands(ECS::Simulation& sim, Rendering::Renderer& renderer, int win_w,
 
 bool Dual() { return g_dual.load(std::memory_order_relaxed); }
 void SetDual(bool on) { g_dual.store(on); }
+bool Deck() { return Dual() || HAL::Mobile::Enabled(); }
+void EndFrame() {
+    std::lock_guard<std::mutex> hold(S().lock);
+    S().written = 0;
+    S().commands.clear();
+}
 
 int Speed(int percent) {
     const int step = g_speed_step.exchange(0);
@@ -277,7 +290,7 @@ void Push(int type, int a, int b) {
 }
 
 void Frame(ECS::Simulation& sim, Rendering::Renderer& renderer, SDL_Renderer* sdl_r, int win_w, int win_h) {
-    if (!Dual()) return;
+    if (!Deck()) return;
     RunCommands(sim, renderer, win_w, win_h);
     DrawMinimap(sim, renderer, sdl_r, win_w, win_h);
 
@@ -286,7 +299,7 @@ void Frame(ECS::Simulation& sim, Rendering::Renderer& renderer, SDL_Renderer* sd
     const ECS::Players::Player* player = ECS::Players::Find(registry, me);
     std::vector<int> snap(kHeader, 0);
     snap[kVersion] = 1;
-    snap[kInGame] = 1;
+    snap[kInGame] = GameDialogs::Current() == GameDialogs::Dialog::None ? 1 : 0;
     if (player != nullptr) {
         snap[kWood] = ECS::Players::Stock(*player, Core::ResourceType::Wood);
         snap[kFood] = ECS::Players::Stock(*player, Core::ResourceType::Food);
@@ -300,6 +313,7 @@ void Frame(ECS::Simulation& sim, Rendering::Renderer& renderer, SDL_Renderer* sd
     const int next_age = ECS::Techs::AgeTech(registry, me, age + 1);
     int unit = 0;
     if (Core::InputManager::Get().PlacingBuilding(unit)) snap[kFlags] |= kFlagPlacing;
+    if (HAL::Touch::Aiming()) snap[kFlags] |= HAL::Touch::HasAim() ? 8 : 4;
     if (player != nullptr && next_age >= 0 && next_age < static_cast<int>(player->techs.size()) &&
         player->techs[static_cast<size_t>(next_age)].state == ECS::Players::TechState::Researching) {
         snap[kFlags] |= kFlagAgeResearching;
@@ -408,6 +422,26 @@ void Frame(ECS::Simulation& sim, Rendering::Renderer& renderer, SDL_Renderer* sd
     if (fresh_help) s.help.swap(help);
     s.labels.swap(labels);
     s.go_to.swap(go_to);
+    static uint32_t info_at = 0;
+    if (now - info_at >= 1000) {
+        info_at = now;
+        int ww = 0, wh = 0, ow = 0, oh = 0;
+        if (auto* w = HAL::MainWindow()) {
+            SDL_GetWindowSize(w->GetSDLWindow(), &ww, &wh);
+            w->OutputSize(ow, oh);
+        }
+        SDL_RendererInfo ri{};
+        SDL_GetRendererInfo(sdl_r, &ri);
+        SDL_version v{};
+        SDL_GetVersion(&v);
+        s.diagnostics = "SDL " + std::to_string(v.major) + "." + std::to_string(v.minor) + "." +
+            std::to_string(v.patch) + ", renderer " + (ri.name ? ri.name : "unknown") +
+            "\nWindow " + std::to_string(ww) + "x" + std::to_string(wh) +
+            ", drawable " + std::to_string(ow) + "x" + std::to_string(oh) +
+            ", logical " + std::to_string(win_w) + "x" + std::to_string(win_h) +
+            "\nFPS " + std::to_string(renderer.current_fps);
+        if (HAL::Mobile::Performance()) s.diagnostics += std::string(1, char(10)) + HAL::Mobile::Metrics();
+    }
 }
 
 } // namespace Thor
@@ -415,6 +449,23 @@ void Frame(ECS::Simulation& sim, Rendering::Renderer& renderer, SDL_Renderer* sd
 #ifdef __ANDROID__
 // JNI for org.openaok.game.ThorBridge.
 extern "C" {
+
+JNIEXPORT void JNICALL Java_org_openaok_game_ThorBridge_setInsets(
+    JNIEnv*, jclass, jfloat l, jfloat t, jfloat r, jfloat b) {
+    HAL::Mobile::SetInsets(l, t, r, b);
+}
+
+JNIEXPORT jstring JNICALL Java_org_openaok_game_ThorBridge_diagnostics(JNIEnv* env, jclass) {
+    std::lock_guard<std::mutex> hold(Thor::S().lock);
+    return env->NewStringUTF(Thor::S().diagnostics.c_str());
+}
+
+JNIEXPORT void JNICALL Java_org_openaok_game_ThorBridge_configureMobile(
+    JNIEnv*, jclass, jboolean enabled, jfloat density, jint pan, jint zoom,
+    jboolean edge, jboolean box, jboolean additive, jboolean doubles, jint fps, jint scale, jboolean perf) {
+    HAL::Mobile::Configure(enabled, density, pan, zoom, edge, box, additive, doubles, fps, scale);
+    HAL::Mobile::SetPerformance(perf);
+}
 
 JNIEXPORT void JNICALL Java_org_openaok_game_ThorBridge_setDualScreen(JNIEnv*, jclass, jboolean on) {
     Thor::SetDual(on == JNI_TRUE);

@@ -3,6 +3,7 @@
 #include "Pad.h"
 #include "TextInput.h"
 #include "Touch.h"
+#include "Mobile.h"
 #ifdef __IPHONEOS__
 #include "PlatformiOS.h"
 #endif
@@ -81,9 +82,12 @@ bool Window::Init(const Config& config) {
 }
 
 bool Window::SetGameSize(int width, int height) {
+    frame_percent = Mobile::Enabled() ? Mobile::RenderScale() : 100;
+    frame_w = std::max(1, width * frame_percent / 100);
+    frame_h = std::max(1, height * frame_percent / 100);
     if (frame) SDL_DestroyTexture(frame);
     frame = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
-                              SDL_TEXTUREACCESS_TARGET, width, height);
+                              SDL_TEXTUREACCESS_TARGET, frame_w, frame_h);
     if (!frame) {
         std::cerr << "[HAL] Game frame failed: " << SDL_GetError() << std::endl;
         return false;
@@ -149,7 +153,9 @@ void Window::Shutdown() {
 }
 
 void Window::BeginFrame() {
+    if (frame_percent != (Mobile::Enabled() ? Mobile::RenderScale() : 100)) SetGameSize(game_w, game_h);
     SDL_SetRenderTarget(renderer, frame);
+    SDL_RenderSetScale(renderer, FrameScaleX(), FrameScaleY());
 }
 
 void Window::Clear(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
@@ -168,11 +174,14 @@ void Window::Fit(int outer_w, int outer_h, SDL_Rect& out) const {
 
 void Window::Present() {
     SDL_SetRenderTarget(renderer, nullptr);
+    SDL_RenderSetScale(renderer, 1, 1);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     int out_w = 0;
     int out_h = 0;
     SDL_GetRendererOutputSize(renderer, &out_w, &out_h);
+    output_w = out_w;
+    output_h = out_h;
     SDL_Rect dest;
     Fit(out_w, out_h, dest);
     // A whole-number scale is drawn nearest-neighbour, keeping every pixel
@@ -191,7 +200,7 @@ void Window::Present() {
 bool Window::CaptureFrame(const std::string& path) {
     SDL_Texture* prev = SDL_GetRenderTarget(renderer);
     SDL_SetRenderTarget(renderer, frame);
-    SDL_Surface* shot = SDL_CreateRGBSurfaceWithFormat(0, game_w, game_h, 32,
+    SDL_Surface* shot = SDL_CreateRGBSurfaceWithFormat(0, frame_w, frame_h, 32,
                                                        SDL_PIXELFORMAT_ARGB8888);
     bool ok = shot != nullptr &&
               SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_ARGB8888,

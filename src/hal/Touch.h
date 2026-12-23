@@ -21,6 +21,12 @@ namespace HAL::Touch {
 // nothing.
 void Enable();
 bool Enabled();
+void SetWorld(bool active);
+bool Aiming();
+bool HasAim();
+void ConfirmPlacement();
+constexpr Uint32 kMobileMouse = 0x4d4f4249u;
+constexpr Uint32 kMobileBox = 0x4d4f424au;
 
 // A finger, or the controls' hold timer going off: true when the event was the
 // controls' and has been dealt with.

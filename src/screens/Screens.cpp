@@ -13,6 +13,7 @@
 #include "hal/Audio.h"
 #include "hal/GraphicCache.h"
 #include "hal/Platform.h"
+#include "hal/Mobile.h"
 #include "hal/TextInput.h"
 #include "rendering/Text.h"
 
@@ -914,6 +915,102 @@ void Open(Id screen) {
     if (screen != Id::MultiplayerSetup) {
         HAL::TextInput::Want(screen == Id::Options || screen == Id::CampaignEditor ? HAL::TextInput::Kind::Fields
                                                                                    : HAL::TextInput::Kind::None);
+    }
+}
+
+namespace {
+int mobile_page = 0;
+int mobile_pressed = -1;
+SDL_Rect MobileItem(int i, int width, int height) {
+    const auto in = HAL::Mobile::SafeInsets();
+    const int l = static_cast<int>(width * in.left), r = static_cast<int>(width * in.right);
+    const int t = static_cast<int>(height * in.top), b = static_cast<int>(height * in.bottom);
+    const int span = std::min(900, width - l - r - 48);
+    const int gap = 12, bw = (span - gap) / 2;
+    const int bh = std::min(82, (height - t - b - 140 - 3 * gap) / 4);
+    return {l + (width - l - r - span) / 2 + (i % 2) * (bw + gap),
+            t + 95 + (i / 2) * (bh + gap), bw, bh};
+}
+int MobileCount() {
+    return mobile_page == 0 ? 7 : mobile_page == 1 ? 8 : 4;
+}
+std::string MobileLabel(int i) {
+    if (mobile_page == 0) {
+        constexpr int labels[] = {9500, 9501, 9503, 9504, 9505, 9506, 9509};
+        return Get(labels[i]);
+    }
+    if (mobile_page == 1) return i == 7 ? "Back" : Get(kSingleItems[i].label);
+    return i == 3 ? "Back" : Get(kEditorItems[i].label);
+}
+int MobileAt(int x, int y, int w, int h) {
+    for (int i = 0; i < MobileCount(); ++i) if (Hit(MobileItem(i, w, h), x, y)) return i;
+    return -1;
+}
+}
+
+bool MobileHomeAvailable() {
+    return S().current == Id::MainMenu && !Multiplayer::MenuOpen() && !TechTree::IsOpen();
+}
+void DrawMobileHome(SDL_Renderer* r, int width, int height) {
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
+    for (int y = 0; y < height; y += 8) {
+        const Uint8 shade = static_cast<Uint8>(y * 12 / height);
+        SDL_SetRenderDrawColor(r, 24 + shade, 22 + shade, 18 + shade, 255);
+        SDL_Rect band{0, y, width, 8}; SDL_RenderFillRect(r, &band);
+    }
+    const SDL_Color gold{235, 185, 100, 255}, ink{245, 232, 207, 255}, shadow{12, 10, 8, 255};
+    const std::string title = mobile_page == 0 ? "Thor AoK" :
+        mobile_page == 1 ? Get(9500) : Get(9504);
+    const auto in = HAL::Mobile::SafeInsets();
+    DrawText(r, Text::kBlackletter21B, static_cast<int>(width * (1 + in.left - in.right) / 2),
+             static_cast<int>(height * in.top) + 24, title, gold, shadow, Align::Centre);
+    for (int i = 0; i < MobileCount(); ++i) {
+        SDL_Rect b = MobileItem(i, width, height);
+        SDL_SetRenderDrawColor(r, i == mobile_pressed ? 90 : 49, i == mobile_pressed ? 66 : 42, 30, 255);
+        SDL_RenderFillRect(r, &b);
+        SDL_SetRenderDrawColor(r, 139, 108, 59, 255); SDL_RenderDrawRect(r, &b);
+        DrawTextIn(r, Text::kBlackletter14B, b, MobileLabel(i), ink, shadow);
+    }
+}
+void HandleMobileHome(const SDL_Event& e, int width, int height) {
+    if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) {
+        mobile_page = 0; mobile_pressed = -1; return;
+    }
+    if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+        mobile_pressed = MobileAt(e.button.x, e.button.y, width, height); return;
+    }
+    if (e.type != SDL_MOUSEBUTTONUP || e.button.button != SDL_BUTTON_LEFT) return;
+    const int at = MobileAt(e.button.x, e.button.y, width, height);
+    const bool activate = at >= 0 && at == mobile_pressed;
+    mobile_pressed = -1;
+    if (!activate) return;
+    Click();
+    if (mobile_page == 0) {
+        switch (at) {
+        case 0: mobile_page = 1; break;
+        case 1: Multiplayer::OpenMenu(); break;
+        case 2: OpenCampaignMap(8, true); break;
+        case 3: mobile_page = 2; break;
+        case 4: Open(Id::History); break;
+        case 5: Open(Id::Options); break;
+        case 6: Ask(Request::Kind::Quit); break;
+        }
+    } else if (mobile_page == 1) {
+        mobile_page = 0;
+        switch (at) {
+        case 0: Open(Id::Campaigns); break;
+        case 1: Setup::OpenSingle(0); break;
+        case 2: Setup::OpenSingle(1); break;
+        case 3: Setup::OpenSingle(2); break;
+        case 4: if (SubEnabled(4)) Open(Id::CustomCampaigns); break;
+        case 5: if (SubEnabled(5)) Open(Id::ScenarioSelect); break;
+        case 6: if (SubEnabled(6)) OpenFileList(Id::SavedGames); break;
+        }
+    } else {
+        mobile_page = 0;
+        if (at == 0) Ask(Request::Kind::CreateScenario);
+        if (at == 1) Ask(Request::Kind::EditScenario);
+        if (at == 2) Open(Id::CampaignEditor);
     }
 }
 

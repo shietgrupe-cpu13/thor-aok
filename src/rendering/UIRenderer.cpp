@@ -708,7 +708,7 @@ SDL_FRect UIRenderer::MinimapRect(int win_w, int win_h) {
 }
 
 bool UIRenderer::PointOverHud(int win_w, int win_h, int x, int y) {
-    if (Thor::Dual()) return false;
+    if (Thor::Deck()) return false;
     if (x < 0 || y < 0 || x >= win_w || y >= win_h) return false;
     const HudLayout& layout = Lay(win_w);
     // The art's own pixels decide: the world shows through wherever the frame
@@ -809,7 +809,7 @@ int UIRenderer::TextPercent() {
 }
 
 bool UIRenderer::OverInterface(int win_w, int win_h, int x, int y) {
-    if (Thor::Dual()) return false;
+    if (Thor::Deck()) return false;
     if (x < 0 || y < 0 || x >= win_w || y >= win_h) return false;
     const int split = HudSplit(LayoutForHeight(win_h));
     const HudSpace top = TopSpace(win_w, win_h);
@@ -2751,7 +2751,7 @@ void DrawPart(SDL_Renderer* sdl_r, const UIRenderer::HudSpace& space, int win_w,
 void UIRenderer::DrawInterface(ECS::Simulation& sim, Renderer& renderer, SDL_Renderer* sdl_r,
                                int win_w, int win_h) {
     SDL_SetRenderDrawBlendMode(sdl_r, SDL_BLENDMODE_BLEND);
-    if (Thor::Dual()) return;   // the deck on the second screen is the interface
+    if (Thor::Deck()) return;
     const HudSpace panel = PanelSpace(win_w, win_h);
     DrawPart(sdl_r, panel, win_w, [&] {
         DrawArtPart(sdl_r, sim, panel.w, win_h, false);
