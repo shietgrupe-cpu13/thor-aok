@@ -1,4 +1,5 @@
 #include "Widgets.h"
+#include "hal/Mobile.h"
 
 #include "core/Profile.h"
 #include "hal/GraphicCache.h"
@@ -343,13 +344,15 @@ constexpr int kDown = 10;
 } // namespace Art
 
 int DropDownRows(const DropDown& d, int screen_h) {
-    return std::min(static_cast<int>(d.items.size()), std::max(1, screen_h / std::max(1, d.rect.h)));
+    const int h = HAL::Mobile::Enabled() ? std::max(48, d.rect.h) : std::max(1, d.rect.h);
+    const int available = HAL::Mobile::Enabled() ? std::min(8, screen_h / h) : screen_h / h;
+    return std::min(static_cast<int>(d.items.size()), std::max(1, available));
 }
 
 SDL_Rect DropDownItemRect(const DropDown& d, int i, int screen_h) {
-    const int h = d.rect.h;
+    const int h = HAL::Mobile::Enabled() ? std::max(48, d.rect.h) : d.rect.h;
     const int list_h = DropDownRows(d, screen_h) * h;
-    int top = d.rect.y + h;
+    int top = d.rect.y + d.rect.h;
     if (top + list_h > screen_h) top = d.rect.y - list_h;
     if (top < 0) top = std::max(0, screen_h - list_h);
     return SDL_Rect{d.rect.x, top + (i - d.scroll) * h, d.rect.w - kDropDownArrowW, h};
@@ -426,7 +429,7 @@ void DrawDropDown(SDL_Renderer* r, const Theme& theme, const DropDown& d, int mx
                  theme.text_shadow);
     }
     const SDL_Rect first = DropDownItemRect(d, d.scroll, screen_h);
-    DrawBevel(r, theme, SDL_Rect{first.x, first.y, first.w, rows * d.rect.h}, false);
+    DrawBevel(r, theme, SDL_Rect{first.x, first.y, first.w, rows * first.h}, false);
 }
 
 bool ClickDropDown(DropDown& d, int x, int y, int screen_h) {

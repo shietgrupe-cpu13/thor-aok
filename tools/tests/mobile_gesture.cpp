@@ -1,4 +1,5 @@
 #include "hal/MobileGesture.h"
+#include "hal/MobileList.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -6,6 +7,11 @@
 using HAL::Mobile::Action;
 using HAL::Mobile::Gesture;
 int main() {
+    assert(HAL::Mobile::ScrollRows(0, 120, 48, 20, 8) == 3);
+    assert(HAL::Mobile::ScrollRows(3, -96, 48, 20, 8) == 1);
+    assert(HAL::Mobile::ScrollRows(0, -500, 48, 20, 8) == 0);
+    assert(HAL::Mobile::ScrollRows(10, 500, 48, 20, 8) == 12);
+    assert(HAL::Mobile::ScrollRows(0, 100, 48, 4, 8) == 0);
     Gesture g;
     assert(g.Down(1, 10, 10, false, false).action == Action::None);
     assert(g.Up(1, 10, 10, 100, 8, true).action == Action::Tap);

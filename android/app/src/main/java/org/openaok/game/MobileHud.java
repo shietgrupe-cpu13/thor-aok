@@ -47,7 +47,7 @@ final class MobileHud extends View {
     private boolean active, running, inGame, box, add;
     private float unit = 1, commandScroll, railScroll, downX, downY, lastX, lastY;
     private Hit pressed;
-    private boolean moved, longFired;
+    private boolean moved, longFired, railPreviewRight;
     private long lastMap, lastPerf;
 
     MobileHud(GameActivity a) {
@@ -86,6 +86,11 @@ final class MobileHud extends View {
                 String help = ThorBridge.text(ThorBridge.TEXT_HELP, index);
                 if (!help.isEmpty()) Toast.makeText(activity, help, Toast.LENGTH_LONG).show();
                 longFired = true;
+            } else if (pressed.kind == RAIL_COLLAPSE) {
+                longFired = true;
+                railPreviewRight = MobileSettings.flag(activity, "right", false);
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                Toast.makeText(activity, "Drag to either side to move shortcuts", Toast.LENGTH_SHORT).show();
             }
         }
     };
@@ -203,10 +208,10 @@ final class MobileHud extends View {
         super.onDraw(c);
         hits.clear();
         if (!active || !inGame) return;
-        bounds();
         if (safe.width() < 200 || safe.height() < 130) return;
         float u = unit, gap = 4 * u, top = safe.top, size = 48 * u;
-        boolean right = MobileSettings.flag(activity, "right", false);
+        boolean right = longFired && pressed != null && pressed.kind == RAIL_COLLAPSE
+                ? railPreviewRight : MobileSettings.flag(activity, "right", false);
         float controls = 5 * size + 4 * gap;
         boolean wrap = MobileGeometry.wrapHeader(safe.width(), u);
         float headerBottom = top + size;
@@ -346,12 +351,16 @@ final class MobileHud extends View {
             if (!active || !inGame || (pressed = find(x, y)) == null) return false;
             downX = lastX = x; downY = lastY = y; moved = longFired = false;
             if (pressed.kind == MAP) mapPush(x, y, true);
-            if (pressed.kind == GROUP || pressed.kind == COMMAND) handler.postDelayed(longPress, 450);
+            if (pressed.kind == GROUP || pressed.kind == COMMAND || pressed.kind == RAIL_COLLAPSE)
+                handler.postDelayed(longPress, 450);
             return true;
         case MotionEvent.ACTION_POINTER_DOWN:
             moved = true; handler.removeCallbacks(longPress); return true;
         case MotionEvent.ACTION_MOVE:
             if (pressed == null) return true;
+            if (longFired && pressed.kind == RAIL_COLLAPSE) {
+                railPreviewRight = x > safe.centerX(); invalidate(); return true;
+            }
             if (Math.hypot(x - downX, y - downY) > 8 * unit) {
                 moved = true; handler.removeCallbacks(longPress);
             }
@@ -367,7 +376,8 @@ final class MobileHud extends View {
             handler.removeCallbacks(longPress);
             if (pressed != null) {
                 int k = pressed.kind, v = pressed.value;
-                if (k == MAP) mapPush(x, y, true);
+                if (k == RAIL_COLLAPSE && longFired) MobileSettings.put(activity, "right", railPreviewRight);
+                else if (k == MAP) mapPush(x, y, true);
                 else if (!moved && !longFired && pressed.r.contains(x, y)) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     if (k == COMMAND) {

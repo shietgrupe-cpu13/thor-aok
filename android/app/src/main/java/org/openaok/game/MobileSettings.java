@@ -21,6 +21,7 @@ final class MobileSettings {
     static int dp(Context c, float n) { return Math.round(n * c.getResources().getDisplayMetrics().density); }
 
     static void show(Activity a, Runnable changed) {
+        AlertDialog[] current = new AlertDialog[1];
         ScrollView scroll = new ScrollView(a);
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -44,7 +45,9 @@ final class MobileSettings {
         reset.setText("Reset mobile settings");
         reset.setOnClickListener(v -> {
             prefs(a).edit().clear().apply();
+            current[0].dismiss();
             changed.run();
+            show(a, changed);
         });
         list.addView(reset);
         Button diagnostics = new Button(a);
@@ -53,6 +56,7 @@ final class MobileSettings {
         list.addView(diagnostics);
         AlertDialog dialog = new AlertDialog.Builder(a).setTitle("Mobile settings")
                 .setView(scroll).setPositiveButton("Done", (d, w) -> changed.run()).create();
+        current[0] = dialog;
         dialog.setOnCancelListener(d -> changed.run());
         dialog.show();
     }
