@@ -103,6 +103,20 @@ jobs:
           cp signing.txt dist/
           (cd dist && sha256sum ThorAoK-arm64.apk > SHA256SUMS)
           python3 tools/android_metadata.py dist
+      - name: Build isolated device-test APK
+        working-directory: android
+        run: |
+          export OPENAOK_SMOKE=1
+          export OPENAOK_VERSION="smoke-$(git rev-parse --short=12 HEAD)"
+          export OPENAOK_GIT_SHA="$(git rev-parse HEAD)"
+          ./gradlew assembleRelease --no-daemon --max-workers=4
+          mkdir -p ../smoke-dist
+          cp app/build/outputs/apk/release/app-release.apk ../smoke-dist/ThorAoK-smoke.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thor-aok-device-test-${{ github.event.pull_request.head.sha || github.sha }}
+          path: smoke-dist/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: thor-aok-next-arm64-${{ github.event.pull_request.head.sha || github.sha }}
