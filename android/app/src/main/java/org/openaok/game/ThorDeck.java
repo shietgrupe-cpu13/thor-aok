@@ -679,8 +679,20 @@ public class ThorDeck extends View {
 
     // --- touch --------------------------------------------------------------------------
 
+    private boolean multiTouchBlocked;
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (e.getPointerCount() > 1) {
+            pressedTile = pressedButton = pressedGroup = pressedSmall = pressedTab = -1;
+            mapDrag = false;
+            multiTouchBlocked = true;
+        }
+        if (multiTouchBlocked) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) multiTouchBlocked = false;
+            invalidate();
+            return true;
+        }
         float x = e.getX() / s, y = e.getY() / s;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

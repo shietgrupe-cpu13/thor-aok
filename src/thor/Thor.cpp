@@ -263,7 +263,13 @@ void RunCommands(ECS::Simulation& sim, Rendering::Renderer& renderer, int win_w,
 
 bool Dual() { return g_dual.load(std::memory_order_relaxed); }
 void SetDual(bool on) { g_dual.store(on); }
-void SetWorldActive(bool on) { g_world.store(on); }
+void SetWorldActive(bool on) {
+    if (!g_world.exchange(on) && !on) return;
+    if (!on) {
+        std::lock_guard<std::mutex> hold(S().lock);
+        S().commands.clear();
+    }
+}
 bool WorldActive() { return g_world.load(); }
 
 int Speed(int percent) {
@@ -275,6 +281,7 @@ int Speed(int percent) {
 }
 
 void Push(int type, int a, int b) {
+    if (!WorldActive()) return;
     std::lock_guard<std::mutex> hold(S().lock);
     if (S().commands.size() < 64) S().commands.push_back({type, a, b});
 }

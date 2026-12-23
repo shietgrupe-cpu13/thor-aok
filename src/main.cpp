@@ -1330,7 +1330,7 @@ GameEnd RunGame(HAL::Window& window, Rendering::Renderer& renderer, Core::GameSe
         if (auto* in_force = sim->GetRegistry().ctx().find<Core::GameSetup>()) in_force->cheats = true;
     }
     struct TouchWorldLifetime {
-        ~TouchWorldLifetime() { HAL::Touch::SetWorld(false); }
+        ~TouchWorldLifetime() { HAL::Touch::SetWorld(false); Thor::SetWorldActive(false); }
     } touch_world_lifetime;
     while (running) {
         Thor::SetWorldActive(GameDialogs::Current() == GameDialogs::Dialog::None);
